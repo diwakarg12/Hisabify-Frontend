@@ -5,6 +5,7 @@ import { getAllGroup, deleteGroup } from '../../../redux/groupSlice';
 import { getExpenses } from '../../../redux/expenseSlice';
 import { formatMoney } from '../../../helpers/formatters';
 import { calculateUserBalances } from '../../../helpers/balanceCalculator';
+import { userKey, pairwiseOwed } from '../../../helpers/expenseParties';
 import Card from '../../Common/Primitives/Card';
 import Button from '../../Common/Primitives/Button';
 import Badge from '../../Common/Primitives/Badge';
@@ -35,7 +36,8 @@ export const TeamList = () => {
   const [editingGroup, setEditingGroup] = useState(null);
   const [openInviteGroup, setOpenInviteGroup] = useState(null);
   const [openAddExpenseGroup, setOpenAddExpenseGroup] = useState(null);
-  const [openSettleGroup, setOpenSettleGroup] = useState(null);
+  // { groupId, fromKey, toKey } or null
+  const [openSettle, setOpenSettle] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
   const [deletableGroup, setDeletableGroup] = useState(null);
 
@@ -61,6 +63,23 @@ export const TeamList = () => {
     selectedMonth,
     selectedYear
   );
+
+  // Open Settle Up preselecting the direction from the all-time pairwise balance:
+  // if I owe them, I pay them; if they owe me, they pay me.
+  const openSettleWith = (groupId, otherKey) => {
+    const myKey = userKey(user?._id);
+    if (!otherKey || !myKey || otherKey === myKey) {
+      setOpenSettle({ groupId, fromKey: null, toKey: null });
+      return;
+    }
+    const iOwe = pairwiseOwed(groupExpenses[groupId] || [], myKey, otherKey);
+    const theyPayMe = iOwe < 0;
+    setOpenSettle({
+      groupId,
+      fromKey: theyPayMe ? otherKey : myKey,
+      toKey: theyPayMe ? myKey : otherKey,
+    });
+  };
 
   const handleDelete = async (group) => {
     const isOwner = String(group.createdBy?._id || group.createdBy) === String(user?._id);
@@ -274,7 +293,7 @@ export const TeamList = () => {
                       <div className="space-y-1.5">
                         {gData.memberBalances.map((mb, i) => (
                           <div
-                            key={i}
+                            key={mb.key || i}
                             className={`flex justify-between items-center py-2 px-2.5 rounded-lg border border-transparent transition-colors ${
                               mb.isCurrentUser
                                 ? 'bg-[var(--brand-light)]/40 border-[var(--brand)]/20'
@@ -296,21 +315,36 @@ export const TeamList = () => {
                                 Spent in {MONTHS[selectedMonth]}: <strong className="text-[var(--text-primary)]">{formatMoney(mb.totalSpent)}</strong>
                               </span>
                             </div>
-                            <span
-                              className={`font-semibold tabular-nums shrink-0 text-xs ${
-                                mb.amount > 0
-                                  ? 'text-[var(--positive)]'
+                            <div className="flex flex-col items-end shrink-0">
+                              <span
+                                className={`font-semibold tabular-nums text-xs ${
+                                  mb.amount > 0
+                                    ? 'text-[var(--positive)]'
+                                    : mb.amount < 0
+                                      ? 'text-[var(--negative)]'
+                                      : 'text-[var(--text-muted)]'
+                                }`}
+                              >
+                                {mb.amount > 0
+                                  ? `will get ${formatMoney(mb.amount)}`
                                   : mb.amount < 0
-                                    ? 'text-[var(--negative)]'
-                                    : 'text-[var(--text-muted)]'
-                              }`}
-                            >
-                              {mb.amount > 0
-                                ? `will get ${formatMoney(mb.amount)}`
-                                : mb.amount < 0
-                                  ? `has to give ${formatMoney(Math.abs(mb.amount))}`
-                                  : 'All clear'}
-                            </span>
+                                    ? `has to give ${formatMoney(Math.abs(mb.amount))}`
+                                    : 'All clear'}
+                              </span>
+                              {!mb.isCurrentUser && mb.key && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openSettleWith(group._id, mb.key);
+                                  }}
+                                  className="text-[10px] font-semibold text-[var(--brand)] hover:underline mt-0.5"
+                                  aria-label={`Settle with ${mb.member.firstName || 'member'}`}
+                                >
+                                  Settle
+                                </button>
+                              )}
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -334,7 +368,7 @@ export const TeamList = () => {
                       size="sm"
                       variant="secondary"
                       fullWidth
-                      onClick={() => setOpenSettleGroup(group._id)}
+                      onClick={() => openSettleWith(group._id, null)}
                     >
                       Settle up
                     </Button>
@@ -385,11 +419,13 @@ export const TeamList = () => {
       )}
 
       {/* Settle Up Modal */}
-      {openSettleGroup && (
+      {openSettle && (
         <SettleUpModal
-          isOpen={Boolean(openSettleGroup)}
-          onClose={() => setOpenSettleGroup(null)}
-          groupId={openSettleGroup}
+          isOpen={Boolean(openSettle)}
+          onClose={() => setOpenSettle(null)}
+          groupId={openSettle.groupId}
+          defaultFromKey={openSettle.fromKey || undefined}
+          defaultToKey={openSettle.toKey || undefined}
         />
       )}
     </div>

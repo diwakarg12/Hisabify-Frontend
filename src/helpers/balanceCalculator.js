@@ -2,7 +2,11 @@
  * HisabiFY Balance Calculator
  * Calculates month-wise member spending and net positions for the selected month/year.
  * ("Your Position = Total Paid This Month - Fair Share This Month")
+ * Settlements move balances (payer +amount, receiver -amount) but never count
+ * as spending.
  */
+
+import { memberKey, splitKey, userKey, getPayerKey, isSettlement } from './expenseParties';
 
 export const calculateUserBalances = (
   groups = [],
@@ -56,20 +60,24 @@ export const calculateUserBalances = (
       ...(group.members || []),
       ...(group.dummyMembers || []).map((d) => ({
         _id: d._id,
+        dummyId: d._id,
         firstName: d.name,
         lastName: '(Guest)',
         isDummy: true,
       })),
     ];
 
-    const totalMemberCount = allMembers.length || 1;
-
-    // Track total spent (paid) and fair share consumed per member for this month
-    const memberStats = {}; // memberId -> { member, totalSpent, shareConsumed, netBalance }
+    // Per-member stats keyed by party key ('u:<id>' / 'd:<id>') so users and
+    // guests never collide.
+    //   totalSpent:    paid for real expenses this month (settlements excluded)
+    //   shareConsumed: own share of real expenses this month (settlements excluded)
+    //   netBalance:    paid - owed, settlements included (they move balances)
+    const memberStats = {};
 
     allMembers.forEach((m) => {
-      const id = String(m._id);
-      memberStats[id] = {
+      const key = memberKey(m);
+      if (!key) return;
+      memberStats[key] = {
         member: m,
         totalSpent: 0,
         shareConsumed: 0,
@@ -77,55 +85,47 @@ export const calculateUserBalances = (
       };
     });
 
+    const myKey = userKey(String(userId));
     let totalGroupSpend = 0;
 
     expenses.forEach((exp) => {
-      const amount = Number(exp.amount || 0);
-      totalGroupSpend += amount;
-
-      const payerId = String(exp.createdBy?._id || exp.createdBy || exp.createdFor?._id || exp.createdFor);
-
-      // Add to payer's total spent for this month
-      if (memberStats[payerId]) {
-        memberStats[payerId].totalSpent += amount;
-      }
-
       const splits = exp.splitInfo?.splits || [];
+      // Incomplete row (no split info): skip instead of guessing an equal split.
+      if (splits.length === 0) return;
 
-      if (splits.length > 0) {
-        splits.forEach((split) => {
-          const participantId = String(split.user?._id || split.user || split.dummyId);
-          const splitAmount = Number(split.splittedAmount || 0);
+      const amount = Number(exp.amount || 0);
+      const settlement = isSettlement(exp);
+      const payerStat = memberStats[getPayerKey(exp)];
 
-          if (memberStats[participantId]) {
-            memberStats[participantId].shareConsumed += splitAmount;
-          }
-
-          if (participantId === String(userId)) {
-            monthlySpent += splitAmount;
-          }
-        });
-      } else {
-        // Equal split among all group members for this month
-        const perPerson = amount / totalMemberCount;
-        allMembers.forEach((m) => {
-          const mId = String(m._id);
-          if (memberStats[mId]) {
-            memberStats[mId].shareConsumed += perPerson;
-          }
-        });
-
-        monthlySpent += perPerson;
+      if (payerStat) {
+        payerStat.netBalance += amount;
+        if (!settlement) payerStat.totalSpent += amount;
       }
+      if (!settlement) totalGroupSpend += amount;
+
+      splits.forEach((split) => {
+        const key = splitKey(split);
+        const splitAmount = Number(split.splittedAmount || 0);
+        const stat = memberStats[key];
+
+        if (stat) {
+          stat.netBalance -= splitAmount;
+          if (!settlement) stat.shareConsumed += splitAmount;
+        }
+
+        if (!settlement && key === myKey) {
+          monthlySpent += splitAmount;
+        }
+      });
     });
 
-    // Compute net month-wise balance for each member: Net = Total Spent This Month - Share Consumed This Month
+    // Round away floating-point residue so settled members read "All clear".
     Object.values(memberStats).forEach((stat) => {
-      stat.netBalance = stat.totalSpent - stat.shareConsumed;
+      stat.netBalance = Math.round(stat.netBalance * 100) / 100;
     });
 
     // Logged-in user's position for this month
-    const userStat = memberStats[String(userId)] || { totalSpent: 0, shareConsumed: 0, netBalance: 0 };
+    const userStat = memberStats[myKey] || { totalSpent: 0, shareConsumed: 0, netBalance: 0 };
     const userNetPosition = userStat.netBalance;
 
     if (userNetPosition > 0) {
@@ -136,11 +136,12 @@ export const calculateUserBalances = (
 
     // Prepare member balances array for all group members (including logged-in user)
     const allMemberBalances = Object.values(memberStats).map((s) => ({
+      key: memberKey(s.member),
       member: s.member,
       totalSpent: s.totalSpent,
       shareConsumed: s.shareConsumed,
       amount: s.netBalance,
-      isCurrentUser: String(s.member._id) === String(userId),
+      isCurrentUser: memberKey(s.member) === myKey,
     }));
 
     groupBalancesMap[group._id] = {

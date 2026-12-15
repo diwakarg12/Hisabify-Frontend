@@ -1,5 +1,6 @@
 import React from 'react';
 import { Avatar } from '@mui/material';
+import { FaExchangeAlt } from 'react-icons/fa';
 
 const formatTimeAgo = (dateString) => {
   if (!dateString) return '';
@@ -45,6 +46,7 @@ const NotificationTile = ({
     if (actionText === 'ADDED') return 'bg-emerald-100 text-emerald-700 border-emerald-200';
     if (actionText === 'UPDATED') return 'bg-blue-100 text-blue-700 border-blue-200';
     if (actionText === 'DELETED') return 'bg-red-100 text-red-700 border-red-200';
+    if (actionText === 'SETTLED') return 'bg-[var(--positive-bg)] text-[var(--positive)] border-[var(--positive)]/30';
     return 'bg-gray-100 text-gray-700 border-gray-200';
   };
 
@@ -65,8 +67,17 @@ const NotificationTile = ({
 
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between gap-1 mb-0.5">
-          <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded border ${getBadgeColor()}`}>
-            {actionText}
+          <span
+            className={`text-[10px] font-bold px-1.5 py-0.5 rounded border inline-flex items-center gap-1 ${getBadgeColor()}`}
+          >
+            {actionText === 'SETTLED' ? (
+              <>
+                <FaExchangeAlt className="w-2.5 h-2.5" />
+                Settled
+              </>
+            ) : (
+              actionText
+            )}
           </span>
           <span className="text-[11px] text-[var(--text-muted)]">{displayTime}</span>
         </div>

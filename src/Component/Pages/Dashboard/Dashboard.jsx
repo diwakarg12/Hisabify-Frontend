@@ -5,6 +5,7 @@ import { getAllGroup } from '../../../redux/groupSlice';
 import { getExpenses, deleteExpense } from '../../../redux/expenseSlice';
 import { formatMoney, CATEGORY_COLORS, formatRelativeDate } from '../../../helpers/formatters';
 import { calculateUserBalances } from '../../../helpers/balanceCalculator';
+import { userKey, pairwiseOwed } from '../../../helpers/expenseParties';
 import Card from '../../Common/Primitives/Card';
 import Button from '../../Common/Primitives/Button';
 import Badge from '../../Common/Primitives/Badge';
@@ -21,6 +22,7 @@ const MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December'
 ];
 const YEARS = [2024, 2025, 2026, 2027];
+const CLOSED_SETTLE = { isOpen: false, groupId: null, fromKey: null, toKey: null };
 
 export const Dashboard = () => {
   const dispatch = useDispatch();
@@ -35,7 +37,25 @@ export const Dashboard = () => {
   const [isLendBorrowOpen, setIsLendBorrowOpen] = useState(false);
   const [isScanPayOpen, setIsScanPayOpen] = useState(false);
   const [selectedGroupId, setSelectedGroupId] = useState(null);
-  const [settleModalData, setSettleModalData] = useState({ isOpen: false, groupId: null, targetUser: null });
+  const [settleModalData, setSettleModalData] = useState(CLOSED_SETTLE);
+
+  // Open Settle Up preselecting the direction from the all-time pairwise balance:
+  // if I owe them, I pay them; if they owe me, they pay me.
+  const openSettleWith = (groupId, otherKey) => {
+    const myKey = userKey(user?._id);
+    if (!otherKey || !myKey || otherKey === myKey) {
+      setSettleModalData({ isOpen: true, groupId, fromKey: null, toKey: null });
+      return;
+    }
+    const iOwe = pairwiseOwed(groupExpenses[groupId] || [], myKey, otherKey);
+    const theyPayMe = iOwe < 0;
+    setSettleModalData({
+      isOpen: true,
+      groupId,
+      fromKey: theyPayMe ? otherKey : myKey,
+      toKey: theyPayMe ? myKey : otherKey,
+    });
+  };
 
   // Month & Year Selector state (defaulting to current month/year)
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
@@ -429,7 +449,7 @@ export const Dashboard = () => {
                             <span className="text-[var(--text-muted)] block text-center py-1">No active balance</span>
                           ) : (
                             gData.memberBalances.slice(0, 3).map((mb, i) => (
-                              <div key={i} className="flex justify-between items-center py-1 border-b border-[var(--border)]/40 last:border-none">
+                              <div key={mb.key || i} className="flex justify-between items-center gap-2 py-1 border-b border-[var(--border)]/40 last:border-none">
                                 <div>
                                   <span className="text-[var(--text-primary)] font-medium block truncate max-w-[130px]">
                                     {mb.member.firstName} {mb.member.lastName || ''}
@@ -438,16 +458,31 @@ export const Dashboard = () => {
                                     Spent in {MONTHS[selectedMonth]}: {formatMoney(mb.totalSpent)}
                                   </span>
                                 </div>
-                                <span
-                                  className={`font-semibold tabular-nums text-right ${mb.amount > 0 ? 'text-[var(--positive)]' : mb.amount < 0 ? 'text-[var(--negative)]' : 'text-[var(--text-muted)]'
-                                    }`}
-                                >
-                                  {mb.amount > 0
-                                    ? `will get ${formatMoney(mb.amount)}`
-                                    : mb.amount < 0
-                                      ? `has to give ${formatMoney(Math.abs(mb.amount))}`
-                                      : 'All clear'}
-                                </span>
+                                <div className="flex flex-col items-end shrink-0">
+                                  <span
+                                    className={`font-semibold tabular-nums text-right ${mb.amount > 0 ? 'text-[var(--positive)]' : mb.amount < 0 ? 'text-[var(--negative)]' : 'text-[var(--text-muted)]'
+                                      }`}
+                                  >
+                                    {mb.amount > 0
+                                      ? `will get ${formatMoney(mb.amount)}`
+                                      : mb.amount < 0
+                                        ? `has to give ${formatMoney(Math.abs(mb.amount))}`
+                                        : 'All clear'}
+                                  </span>
+                                  {!mb.isCurrentUser && mb.key && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        openSettleWith(group._id, mb.key);
+                                      }}
+                                      className="text-[10px] font-semibold text-[var(--brand)] hover:underline mt-0.5"
+                                      aria-label={`Settle with ${mb.member.firstName || 'member'}`}
+                                    >
+                                      Settle
+                                    </button>
+                                  )}
+                                </div>
                               </div>
                             ))
                           )}
@@ -462,7 +497,7 @@ export const Dashboard = () => {
                           fullWidth
                           onClick={(e) => {
                             e.stopPropagation();
-                            setSettleModalData({ isOpen: true, groupId: group._id, targetUser: null });
+                            openSettleWith(group._id, null);
                           }}
                         >
                           Settle up
@@ -759,8 +794,10 @@ export const Dashboard = () => {
       {settleModalData.isOpen && (
         <SettleUpModal
           isOpen={settleModalData.isOpen}
-          onClose={() => setSettleModalData({ isOpen: false, groupId: null, targetUser: null })}
+          onClose={() => setSettleModalData(CLOSED_SETTLE)}
           groupId={settleModalData.groupId}
+          defaultFromKey={settleModalData.fromKey || undefined}
+          defaultToKey={settleModalData.toKey || undefined}
         />
       )}
     </div>

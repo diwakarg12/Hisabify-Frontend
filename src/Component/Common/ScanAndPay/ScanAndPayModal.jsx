@@ -252,8 +252,6 @@ export const ScanAndPayModal = ({ open, onClose }) => {
         description: title.trim(),
         amount: numericAmount,
         category: category || 'other',
-        createdBy: currentUser?._id,
-        createdFor: currentUser?._id,
         paymentMode: 'UPI',
         date: new Date().toISOString().split('T')[0],
       };
@@ -269,7 +267,15 @@ export const ScanAndPayModal = ({ open, onClose }) => {
 
         payloadData = {
           ...payloadData,
+          paidBy: { userId: currentUser?._id },
           splitwith,
+        };
+      } else {
+        // Personal mode: unchanged legacy fields.
+        payloadData = {
+          ...payloadData,
+          createdBy: currentUser?._id,
+          createdFor: currentUser?._id,
         };
       }
 

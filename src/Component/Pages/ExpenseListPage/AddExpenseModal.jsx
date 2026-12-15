@@ -2,6 +2,14 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { addExpense, editExpense, getExpenses } from '../../../redux/expenseSlice';
 import { formatMoney } from '../../../helpers/formatters';
+import {
+  userKey,
+  memberKey,
+  partyPayloadFromKey,
+  isSettlement,
+  getPayer,
+  getPayerKey,
+} from '../../../helpers/expenseParties';
 import Button from '../../Common/Primitives/Button';
 import Input from '../../Common/Primitives/Input';
 import { FaTimes, FaCamera, FaUsers, FaTag, FaCalendarAlt, FaUser, FaLock } from 'react-icons/fa';
@@ -31,7 +39,8 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState(localStorage.getItem('last_category') || 'foodDining');
   const [selectedGroup, setSelectedGroup] = useState(defaultGroupId || '');
-  const [paidBy, setPaidBy] = useState(user?._id || '');
+  // Payer is stored as a party key ('u:<userId>' | 'd:<dummyId>') so users and guests never collide.
+  const [paidBy, setPaidBy] = useState(userKey(user?._id) || '');
   const [splitMethod, setSplitMethod] = useState('equally'); // 'equally' | 'exact' | 'percentage'
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [receiptImage, setReceiptImage] = useState('');
@@ -39,6 +48,12 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isEditMode = Boolean(expenseToEdit);
+  // Settlements are edited in SettleUpModal, never here.
+  const isEditingSettlement = Boolean(isOpen && expenseToEdit && isSettlement(expenseToEdit));
+
+  useEffect(() => {
+    if (isEditingSettlement) onClose?.();
+  }, [isEditingSettlement, onClose]);
 
   // Auto-fill form when editing or reset when opening new
   useEffect(() => {
@@ -48,7 +63,7 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
         setDescription(expenseToEdit.description || '');
         setCategory(expenseToEdit.category || 'other');
         setSelectedGroup(expenseToEdit.groupId || defaultGroupId || '');
-        setPaidBy(expenseToEdit.createdBy?._id || expenseToEdit.createdBy || user?._id || '');
+        setPaidBy(getPayerKey(expenseToEdit) || userKey(user?._id) || '');
         setDate(expenseToEdit.date ? expenseToEdit.date.split('T')[0] : new Date().toISOString().split('T')[0]);
         setReceiptImage(expenseToEdit.receiptImage || '');
       } else {
@@ -56,7 +71,7 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
         setDescription('');
         setCategory(localStorage.getItem('last_category') || 'foodDining');
         setSelectedGroup(defaultGroupId || '');
-        if (user?._id) setPaidBy(user._id);
+        if (user?._id) setPaidBy(userKey(user._id));
         setDate(new Date().toISOString().split('T')[0]);
         setReceiptImage('');
         setTimeout(() => {
@@ -78,7 +93,7 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
     return CATEGORIES;
   }, [currentGroupObj]);
 
-  if (!isOpen) return null;
+  if (!isOpen || isEditingSettlement) return null;
 
   // Determine split participants
   const members = currentGroupObj
@@ -97,21 +112,36 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
   const totalParticipants = members.length || 1;
   const numericAmount = parseFloat(amount) || 0;
 
-  // Live split calculation with exact paise reconciliation
+  // Live split preview with paise reconciliation: the leftover paise (at most a
+  // few) go to the payer's row; if the payer isn't in the split, to the first row.
   const calculateEqualSplits = () => {
     if (numericAmount <= 0 || totalParticipants === 0) return [];
     const baseShare = Math.floor((numericAmount / totalParticipants) * 100) / 100;
     const remainder = Math.round((numericAmount - baseShare * totalParticipants) * 100) / 100;
+    const payerIndex = Math.max(0, members.findIndex((m) => memberKey(m) === paidBy));
 
-    return members.map((m, index) => {
-      // Assign remainder paisa to the payer (index 0 / logged in user)
-      const finalShare = index === 0 ? baseShare + remainder : baseShare;
-      return {
-        member: m,
-        share: finalShare,
-      };
-    });
+    return members.map((m, index) => ({
+      member: m,
+      share: index === payerIndex ? Math.round((baseShare + remainder) * 100) / 100 : baseShare,
+    }));
   };
+
+  // Payer options: real members and guests. In edit mode, keep a payer who has
+  // since left the group selectable so the form doesn't silently change it.
+  const payerOptions = members.map((m) => {
+    const isYou = !m.isDummy && String(m._id) === String(user?._id);
+    const name = m.isDummy ? `${m.firstName} (Guest)` : `${m.firstName || ''} ${m.lastName || ''}`.trim();
+    return { key: memberKey(m), label: isYou ? `${name} (You)` : name };
+  });
+  if (isEditMode && paidBy && !payerOptions.some((o) => o.key === paidBy)) {
+    const p = getPayer(expenseToEdit);
+    if (p?.key === paidBy) {
+      payerOptions.push({
+        key: p.key,
+        label: `${p.name}${p.isGuest ? ' (Guest)' : ''}${p.isFormer ? ' (Former)' : ''}`,
+      });
+    }
+  }
 
   const calculatedSplits = calculateEqualSplits();
 
@@ -141,16 +171,34 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
       description: description.trim(),
       category,
       date,
-      createdBy: paidBy || user?._id,
-      createdFor: paidBy || user?._id,
       receiptImage,
       groupId: selectedGroup || null,
-      splitwith: members.map((m) =>
-        m.isDummy
-          ? { dummyId: m.dummyId, name: m.firstName }
-          : { userId: m._id }
-      ),
     };
+
+    if (!selectedGroup) {
+      // Personal expense: unchanged legacy fields.
+      payload.createdBy = user?._id;
+      payload.createdFor = user?._id;
+    } else {
+      const splitwith = members.map((m) =>
+        m.isDummy ? { dummyId: m.dummyId, name: m.firstName } : { userId: m._id }
+      );
+      const payerKey = paidBy || userKey(user?._id);
+
+      if (!isEditMode) {
+        payload.paidBy = partyPayloadFromKey(payerKey);
+        payload.splitwith = splitwith;
+      } else {
+        // Only send what changed: an unchanged payer who has left the group is
+        // rejected by the server, and the split is rebuilt only when sent.
+        if (payerKey !== getPayerKey(expenseToEdit)) {
+          payload.paidBy = partyPayloadFromKey(payerKey);
+        }
+        // The split is never re-sent on edit: there is no way to choose who
+        // shares yet (enhancement #4), and re-sending current members would
+        // silently re-split old expenses when group membership has changed.
+      }
+    }
 
     try {
       if (isEditMode) {
@@ -260,6 +308,8 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
                 value={selectedGroup}
                 onChange={(e) => {
                   setSelectedGroup(e.target.value);
+                  // Guests differ per group; fall back to the current user as payer.
+                  setPaidBy(userKey(user?._id) || '');
                 }}
                 disabled={Boolean(defaultGroupId)}
                 className="tactile-input w-full h-11 px-3 text-xs sm:text-sm font-medium"
@@ -282,15 +332,14 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
                 onChange={(e) => setPaidBy(e.target.value)}
                 className="tactile-input w-full h-11 px-3 text-xs sm:text-sm font-medium"
               >
-                {members.some((m) => !m.isDummy) ? (
-                  // Guests can't be the payer yet (needs a dedicated paidBy field, enhancement #2).
-                  members.filter((m) => !m.isDummy).map((m) => (
-                    <option key={m._id} value={m._id}>
-                      {m.firstName} {m.lastName || ''} {m._id === user?._id ? '(You)' : ''}
+                {payerOptions.length > 0 ? (
+                  payerOptions.map((o) => (
+                    <option key={o.key} value={o.key}>
+                      {o.label}
                     </option>
                   ))
                 ) : (
-                  <option value={user?._id}>You ({user?.firstName || 'User'})</option>
+                  <option value={userKey(user?._id) || ''}>You ({user?.firstName || 'User'})</option>
                 )}
               </select>
             </div>

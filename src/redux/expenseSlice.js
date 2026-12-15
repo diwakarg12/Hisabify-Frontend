@@ -68,7 +68,7 @@ export const addExpense = createAsyncThunk(
                 return rejectWithValue(result?.message);
             }
 
-            toast.success("Expense added!");
+            toast.success(data?.type === 'settlement' ? "Settlement recorded!" : "Expense added!");
             return { expense: result.expense, groupId };
 
         } catch (error) {
@@ -100,7 +100,7 @@ export const editExpense = createAsyncThunk(
                 return rejectWithValue(result?.message);
             }
 
-            toast.success("Expense updated!");
+            toast.success(result?.updatedExpense?.type === 'settlement' ? "Settlement updated!" : "Expense updated!");
             return { expense: result.updatedExpense, isPersonal, groupId };
 
         } catch (error) {
@@ -184,10 +184,14 @@ const expenseSlice = createSlice({
                 state.expenseLoading = false;
                 const { expense, groupId } = action.payload;
 
-                if (groupId) {
-                    state.groupExpenses[groupId]?.push(expense);
-                } else {
-                    state.personalExpenses.push(expense);
+                // Server returns the fully enriched row; lists are newest-first.
+                // A group list that was never loaded is left alone (fetched on demand).
+                if (expense) {
+                    if (groupId) {
+                        state.groupExpenses[groupId]?.unshift(expense);
+                    } else {
+                        state.personalExpenses.unshift(expense);
+                    }
                 }
 
                 state.error = null;
@@ -205,7 +209,9 @@ const expenseSlice = createSlice({
                 state.expenseLoading = false;
                 const { expense, isPersonal, groupId } = action.payload;
 
-                if (isPersonal) {
+                if (!expense?._id) {
+                    // Nothing to merge; the caller refetches.
+                } else if (isPersonal) {
                     state.personalExpenses = state.personalExpenses.map(e =>
                         e._id === expense._id ? expense : e
                     );

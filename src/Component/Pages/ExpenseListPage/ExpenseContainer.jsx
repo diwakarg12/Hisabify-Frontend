@@ -34,7 +34,20 @@ import {
   FaTag,
   FaPlane,
   FaFilter,
+  FaExchangeAlt,
+  FaArrowRight,
 } from 'react-icons/fa';
+import {
+  memberKey,
+  splitKey,
+  isSettlement,
+  getPayer,
+  getPayerKey,
+  getAddedBy,
+  getSettlementTo,
+  partyLabel,
+  canModifyExpense,
+} from '../../../helpers/expenseParties';
 
 export const ExpenseContainer = () => {
   const { groupId } = useParams();
@@ -53,8 +66,9 @@ export const ExpenseContainer = () => {
 
   const group = groups.find((g) => String(g._id) === String(groupId));
 
-  const [selectedExpense, setSelectedExpense] = useState(null);
+  const [selectedExpenseId, setSelectedExpenseId] = useState(null);
   const [expenseToEdit, setExpenseToEdit] = useState(null);
+  const [settlementToEdit, setSettlementToEdit] = useState(null);
   const [isMobileDetailOpen, setIsMobileDetailOpen] = useState(false);
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
   const [isSettleOpen, setIsSettleOpen] = useState(false);
@@ -75,21 +89,34 @@ export const ExpenseContainer = () => {
     return () => clearInterval(interval);
   }, [groupId, dispatch]);
 
+  // Always read the selected expense from the store so the detail pane shows
+  // the latest version after an edit and disappears after a delete.
+  const selectedExpense = useMemo(
+    () =>
+      selectedExpenseId
+        ? expenses.find((e) => e && !e.isDeleted && String(e._id) === String(selectedExpenseId)) || null
+        : null,
+    [expenses, selectedExpenseId]
+  );
+
   useEffect(() => {
-    if (expenses.length > 0 && !selectedExpense) {
-      setSelectedExpense(expenses[0]);
-    }
-  }, [expenses, selectedExpense]);
+    if (selectedExpense) return;
+    // The selected expense was deleted (or nothing is selected yet): close the
+    // mobile detail and fall back to the first available expense.
+    if (selectedExpenseId) setIsMobileDetailOpen(false);
+    const first = expenses.find((e) => e && !e.isDeleted);
+    setSelectedExpenseId(first ? first._id : null);
+  }, [expenses, selectedExpense, selectedExpenseId]);
 
   // Group member list options for filtering
   const memberOptions = useMemo(() => {
     if (!group) return [];
     const real = (group.members || []).map((m) => ({
-      id: String(m._id),
+      id: memberKey(m),
       name: `${m.firstName || ''} ${m.lastName || ''}`.trim() || m.email,
     }));
     const dummy = (group.dummyMembers || []).map((d) => ({
-      id: String(d._id),
+      id: memberKey({ _id: d._id, dummyId: d._id, isDummy: true }),
       name: `${d.name} (Guest)`,
     }));
     return [...real, ...dummy];
@@ -124,12 +151,11 @@ export const ExpenseContainer = () => {
 
       let matchMember = true;
       if (groupId && selectedMember !== 'all') {
-        const creatorId = String(item.createdBy?._id || item.createdBy);
-        const isCreator = creatorId === selectedMember;
-        const inSplits = item.splitInfo?.splits?.some(
-          (s) => String(s.user?._id || s.user || s.dummyId) === selectedMember
-        );
-        matchMember = isCreator || Boolean(inSplits);
+        // selectedMember is a party key ('u:<id>' / 'd:<id>')
+        const isPayer = getPayerKey(item) === selectedMember;
+        const inSplits = item.splitInfo?.splits?.some((s) => splitKey(s) === selectedMember);
+        const isReceiver = getSettlementTo(item)?.key === selectedMember;
+        matchMember = isPayer || Boolean(inSplits) || isReceiver;
       }
 
       return matchMonth && matchYear && matchSearch && matchCategory && matchMember;
@@ -154,13 +180,18 @@ export const ExpenseContainer = () => {
     return map;
   }, [filteredExpenses]);
 
-  const totalPeriodSpend = filteredExpenses.reduce((acc, curr) => acc + Number(curr.amount || 0), 0);
+  // Settlements move balances but are not spending.
+  const totalPeriodSpend = filteredExpenses.reduce(
+    (acc, curr) => (isSettlement(curr) ? acc : acc + Number(curr.amount || 0)),
+    0
+  );
 
   const handleDelete = async (expense) => {
+    const settlement = isSettlement(expense);
     const isConfirmed = await confirm({
-      title: "Delete Expense",
-      message: `Delete '${expense.description}'? This action cannot be undone.`,
-      confirmText: "Delete Expense",
+      title: settlement ? "Delete Settlement" : "Delete Expense",
+      message: `Delete '${expense.description || (settlement ? 'this settlement' : 'this expense')}'? This action cannot be undone.`,
+      confirmText: settlement ? "Delete Settlement" : "Delete Expense",
       cancelText: "Cancel",
       variant: "danger",
     });
@@ -174,13 +205,13 @@ export const ExpenseContainer = () => {
         })
       ).unwrap();
       dispatch(getExpenses(groupId || null));
-      setSelectedExpense(null);
+      setSelectedExpenseId(null);
       setIsMobileDetailOpen(false);
     }
   };
 
   const handleExpenseClick = (item) => {
-    setSelectedExpense(item);
+    setSelectedExpenseId(item._id);
     if (window.innerWidth < 1024) {
       setIsMobileDetailOpen(true);
     }
@@ -193,6 +224,7 @@ export const ExpenseContainer = () => {
 
   const getCategoryIcon = (catKey) => {
     const c = (catKey || '').toLowerCase().trim();
+    if (c === 'settlement') return FaExchangeAlt;
     if (c === 'groceries') return FaShoppingBasket;
     if (c === 'fooddining' || c === 'food & dining' || c === 'food') return FaUtensils;
     if (c === 'rent & bills' || c === 'rent' || c === 'home') return FaHome;
@@ -218,42 +250,60 @@ export const ExpenseContainer = () => {
       );
     }
 
-    const creatorId = String(expense.createdBy?._id || expense.createdBy || '');
     const currentUserId = String(user?._id || '');
-    const isCreator = creatorId === currentUserId;
+    const settlement = isSettlement(expense);
+    const payer = getPayer(expense);
+    const addedBy = getAddedBy(expense);
+    const receiver = getSettlementTo(expense);
+    // Only the person who added it or the person who paid may edit/delete.
+    // The group owner may step in only when neither of them is still in the
+    // group (approved rule; mirrors the server).
+    const canModify = canModifyExpense(expense, group, currentUserId);
+    const showAddedBy = groupId && addedBy && payer && addedBy.key !== payer.key;
 
     return (
       <Card className="space-y-4 shadow-[var(--shadow-3d)]">
         {/* Header with Title & Action Buttons */}
         <div className="flex items-start justify-between pb-3 border-b border-[var(--border)]">
           <div>
-            <Badge variant="category" categoryName={expense.category}>
-              {expense.category}
-            </Badge>
+            {settlement ? (
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)]">
+                <FaExchangeAlt className="w-2.5 h-2.5" /> Settlement
+              </span>
+            ) : (
+              <Badge variant="category" categoryName={expense.category}>
+                {expense.category}
+              </Badge>
+            )}
             <h3 className="text-lg font-bold text-[var(--text-primary)] mt-1.5 leading-snug">
-              {expense.description}
+              {expense.description || (settlement ? 'Settlement' : '')}
             </h3>
           </div>
 
           <div className="flex items-center gap-1">
-            {isCreator && (
+            {canModify && (
               <>
                 <button
                   onClick={() => {
-                    setExpenseToEdit(expense);
-                    setIsAddExpenseOpen(true);
+                    if (settlement) {
+                      setSettlementToEdit(expense);
+                      setIsSettleOpen(true);
+                    } else {
+                      setExpenseToEdit(expense);
+                      setIsAddExpenseOpen(true);
+                    }
                   }}
                   className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--brand)] hover:bg-[var(--brand-light)] transition-colors"
-                  title="Edit expense (price locked)"
-                  aria-label="Edit expense"
+                  title={settlement ? 'Edit settlement (amount locked)' : 'Edit expense (price locked)'}
+                  aria-label={settlement ? 'Edit settlement' : 'Edit expense'}
                 >
                   <FaEdit className="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => handleDelete(expense)}
                   className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--negative)] hover:bg-[var(--negative-bg)] transition-colors"
-                  title="Delete expense"
-                  aria-label="Delete expense"
+                  title={settlement ? 'Delete settlement' : 'Delete expense'}
+                  aria-label={settlement ? 'Delete settlement' : 'Delete expense'}
                 >
                   <FaTrashAlt className="w-4 h-4" />
                 </button>
@@ -272,29 +322,66 @@ export const ExpenseContainer = () => {
           </div>
         </div>
 
+        {!canModify && groupId && (
+          <p className="text-[11px] text-[var(--text-muted)] -mt-2">
+            Only the person who added or paid can edit
+          </p>
+        )}
+
         {/* Amount Banner */}
         <div className="p-4 bg-[var(--surface-2)] rounded-xl border border-[var(--border)] text-center">
           <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase">
-            Total amount
+            {settlement ? 'Amount settled' : 'Total amount'}
           </span>
-          <div className="text-3xl font-extrabold text-[var(--brand)] tabular-nums mt-1">
+          <div
+            className={`text-3xl font-extrabold tabular-nums mt-1 ${
+              settlement ? 'text-[var(--text-primary)]' : 'text-[var(--brand)]'
+            }`}
+          >
             {formatMoney(expense.amount, 'INR', 'en-IN', true)}
           </div>
+          {settlement && (
+            <div className="mt-3 flex items-center justify-center gap-2 text-sm">
+              <span className="font-semibold text-[var(--text-primary)] truncate">
+                {partyLabel(payer, currentUserId)}
+              </span>
+              <FaArrowRight className="w-3 h-3 text-[var(--text-muted)] shrink-0" />
+              <span className="font-semibold text-[var(--text-primary)] truncate">
+                {partyLabel(receiver, currentUserId)}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Details Breakdown */}
         <div className="space-y-3 text-sm">
           <div className="flex justify-between py-1 border-b border-[var(--border)]/50">
-            <span className="text-[var(--text-secondary)]">Paid by</span>
+            <span className="text-[var(--text-secondary)]">{settlement ? 'From' : 'Paid by'}</span>
             <span className="font-semibold text-[var(--text-primary)]">
-              {expense.createdBy?._id === user?._id
-                ? 'You'
-                : `${expense.createdBy?.firstName || ''} ${expense.createdBy?.lastName || ''}`}
+              {partyLabel(payer, currentUserId)}
             </span>
           </div>
 
+          {settlement && (
+            <div className="flex justify-between py-1 border-b border-[var(--border)]/50">
+              <span className="text-[var(--text-secondary)]">To</span>
+              <span className="font-semibold text-[var(--text-primary)]">
+                {partyLabel(receiver, currentUserId)}
+              </span>
+            </div>
+          )}
+
+          {showAddedBy && (
+            <div className="flex justify-between py-1 border-b border-[var(--border)]/50">
+              <span className="text-[var(--text-secondary)]">Added by</span>
+              <span className="font-semibold text-[var(--text-primary)]">
+                {partyLabel(addedBy, currentUserId)}
+              </span>
+            </div>
+          )}
+
           <div className="flex justify-between py-1 border-b border-[var(--border)]/50">
-            <span className="text-[var(--text-secondary)]">Spent Date</span>
+            <span className="text-[var(--text-secondary)]">{settlement ? 'Date' : 'Spent Date'}</span>
             <span className="font-semibold text-[var(--text-primary)]">
               {formatRelativeDate(expense.date)}
             </span>
@@ -317,7 +404,7 @@ export const ExpenseContainer = () => {
           )}
 
           {/* Split Info Breakdown per person */}
-          {expense.splitInfo?.splits?.length > 0 && (
+          {!settlement && expense.splitInfo?.splits?.length > 0 && (
             <div className="pt-2">
               <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider block mb-2">
                 Split breakdown
@@ -530,14 +617,17 @@ export const ExpenseContainer = () => {
                 <div className="space-y-2.5">
                   {items.map((item) => {
                     const isSelected = selectedExpense?._id === item._id;
-                    const payerName =
-                      item.createdBy?._id === user?._id
-                        ? 'You'
-                        : `${item.createdBy?.firstName || 'Member'}`;
+                    const settlement = isSettlement(item);
+                    const payerName = partyLabel(getPayer(item), user?._id);
+                    const receiverName = settlement ? partyLabel(getSettlementTo(item), user?._id) : null;
 
-                    const isCustom = isCustomCategory(item.category);
-                    const CatIcon = getCategoryIcon(item.category);
-                    const catColor = isCustom ? '#0D9488' : (getCategoryColor(item.category) || CATEGORY_COLORS.other);
+                    const isCustom = !settlement && isCustomCategory(item.category);
+                    const CatIcon = settlement ? FaExchangeAlt : getCategoryIcon(item.category);
+                    const catColor = settlement
+                      ? '#64748B'
+                      : isCustom
+                        ? '#0D9488'
+                        : (getCategoryColor(item.category) || CATEGORY_COLORS.other);
 
                     return (
                       <div
@@ -546,6 +636,7 @@ export const ExpenseContainer = () => {
                         className={`
                           tactile-card p-3.5 sm:p-4 flex items-center justify-between gap-3.5 cursor-pointer transition-all duration-150 rounded-xl
                           ${isSelected ? 'border-2 border-[var(--brand)] shadow-md bg-[var(--surface-1)] ring-2 ring-[var(--brand)]/15' : 'hover:border-[var(--border-strong)] hover:translate-y-[-1px]'}
+                          ${settlement && !isSelected ? 'opacity-80 border-dashed' : ''}
                         `}
                       >
                         {/* Redesigned Category Icon Badge Tile */}
@@ -562,11 +653,28 @@ export const ExpenseContainer = () => {
 
                         {/* Title & Metadata Details */}
                         <div className="min-w-0 flex-1 space-y-1">
-                          <h4 className="font-bold text-sm text-[var(--text-primary)] truncate leading-tight">
-                            {item.description}
+                          <h4
+                            className={`font-bold text-sm truncate leading-tight ${
+                              settlement ? 'text-[var(--text-secondary)]' : 'text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {settlement ? (
+                              <span className="inline-flex items-center gap-1.5 max-w-full">
+                                <span className="truncate">{payerName}</span>
+                                <FaArrowRight className="w-2.5 h-2.5 shrink-0 text-[var(--text-muted)]" />
+                                <span className="truncate">{receiverName}</span>
+                              </span>
+                            ) : (
+                              item.description
+                            )}
                           </h4>
                           <div className="flex items-center gap-2 flex-wrap text-xs text-[var(--text-secondary)]">
-                            {isCustom ? (
+                            {settlement ? (
+                              <span className="font-bold uppercase tracking-wider text-[var(--text-secondary)] bg-[var(--surface-2)] px-2 py-0.5 rounded-md border border-[var(--border)] text-[10px] flex items-center gap-1">
+                                <FaExchangeAlt className="w-2.5 h-2.5" />
+                                Settlement
+                              </span>
+                            ) : isCustom ? (
                               <span className="capitalize font-bold text-teal-800 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/60 px-2 py-0.5 rounded-md border border-teal-300 dark:border-teal-700 text-[11px] flex items-center gap-1 shadow-xs">
                                 <FaTag className="w-2.5 h-2.5 text-teal-600 dark:text-teal-400" />
                                 {item.category}
@@ -577,8 +685,19 @@ export const ExpenseContainer = () => {
                                 {item.category || 'Other'}
                               </span>
                             )}
-                            <span>•</span>
-                            <span>Paid by <strong className="text-[var(--text-primary)] font-semibold">{payerName}</strong></span>
+                            {settlement ? (
+                              item.description && (
+                                <>
+                                  <span>•</span>
+                                  <span className="truncate max-w-[12rem]">{item.description}</span>
+                                </>
+                              )
+                            ) : (
+                              <>
+                                <span>•</span>
+                                <span>Paid by <strong className="text-[var(--text-primary)] font-semibold">{payerName}</strong></span>
+                              </>
+                            )}
                             {item.createdAt && (
                               <>
                                 <span>•</span>
@@ -605,7 +724,11 @@ export const ExpenseContainer = () => {
 
                         {/* Right-aligned Tabular Monetary Figure */}
                         <div className="text-right shrink-0">
-                          <span className="font-extrabold text-base sm:text-lg text-[var(--text-primary)] tabular-nums block">
+                          <span
+                            className={`font-extrabold text-base sm:text-lg tabular-nums block ${
+                              settlement ? 'text-[var(--text-secondary)]' : 'text-[var(--text-primary)]'
+                            }`}
+                          >
                             {formatMoney(item.amount)}
                           </span>
                         </div>
@@ -660,8 +783,12 @@ export const ExpenseContainer = () => {
       {isSettleOpen && (
         <SettleUpModal
           isOpen={isSettleOpen}
-          onClose={() => setIsSettleOpen(false)}
+          onClose={() => {
+            setIsSettleOpen(false);
+            setSettlementToEdit(null);
+          }}
           groupId={groupId}
+          expenseToEdit={settlementToEdit || undefined}
         />
       )}
 
