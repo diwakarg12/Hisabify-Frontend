@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import { sendResetOtp, verifyResetOtp } from '../../../redux/authSlice';
@@ -24,6 +24,14 @@ export const ResetPassword = () => {
   });
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  // Server allows one OTP per email per minute; mirror that on the Resend button.
+  const [resendIn, setResendIn] = useState(0);
+
+  useEffect(() => {
+    if (resendIn <= 0) return undefined;
+    const timer = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
 
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -42,7 +50,8 @@ export const ResetPassword = () => {
       setErrorMsg('');
       await dispatch(sendResetOtp(form.email.trim())).unwrap();
       setOtpSent(true);
-      setSuccessMsg('A 6-digit OTP code has been sent to your email.');
+      setResendIn(60);
+      setSuccessMsg('If an account exists for this email, a 6-digit OTP has been sent to it.');
     } catch (err) {
       setErrorMsg(typeof err === 'string' ? err : err?.message || 'Could not send OTP. Please check your email.');
     }
@@ -60,8 +69,10 @@ export const ResetPassword = () => {
       return;
     }
 
-    if (form.newPassword.length < 6) {
-      setErrorMsg('Password should be at least 6 characters long');
+    // Same rule the server enforces (validator.isStrongPassword defaults).
+    const strongPassword = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+    if (!strongPassword.test(form.newPassword)) {
+      setErrorMsg('Password must be at least 8 characters and include uppercase, lowercase, a number and a special character');
       return;
     }
 
@@ -187,7 +198,7 @@ export const ResetPassword = () => {
                 label="New password"
                 name="newPassword"
                 type={showPassword ? 'text' : 'password'}
-                placeholder="At least 6 characters"
+                placeholder="Min 8 chars: Aa, 1 & symbol"
                 value={form.newPassword}
                 onChange={handleChange}
                 leftIcon={FaLock}
@@ -240,10 +251,10 @@ export const ResetPassword = () => {
                   <button
                     type="button"
                     onClick={handleSendOtp}
-                    className="text-[var(--brand)] font-semibold hover:underline"
-                    disabled={authLoading}
+                    className="text-[var(--brand)] font-semibold hover:underline disabled:opacity-50 disabled:no-underline disabled:cursor-not-allowed"
+                    disabled={authLoading || resendIn > 0}
                   >
-                    Resend OTP
+                    {resendIn > 0 ? `Resend OTP in ${resendIn}s` : 'Resend OTP'}
                   </button>
 
                   <button

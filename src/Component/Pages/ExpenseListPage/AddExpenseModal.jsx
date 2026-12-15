@@ -282,9 +282,10 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
                 onChange={(e) => setPaidBy(e.target.value)}
                 className="tactile-input w-full h-11 px-3 text-xs sm:text-sm font-medium"
               >
-                {members.length > 0 ? (
-                  members.map((m) => (
-                    <option key={m._id || m.dummyId} value={m._id || m.dummyId}>
+                {members.some((m) => !m.isDummy) ? (
+                  // Guests can't be the payer yet (needs a dedicated paidBy field, enhancement #2).
+                  members.filter((m) => !m.isDummy).map((m) => (
+                    <option key={m._id} value={m._id}>
                       {m.firstName} {m.lastName || ''} {m._id === user?._id ? '(You)' : ''}
                     </option>
                   ))

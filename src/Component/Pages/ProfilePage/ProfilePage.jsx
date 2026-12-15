@@ -16,6 +16,7 @@ import {
   FaSave,
   FaTimes,
   FaSignOutAlt,
+  FaLock,
 } from 'react-icons/fa';
 
 export const ProfilePage = () => {
@@ -27,6 +28,9 @@ export const ProfilePage = () => {
   const [userData, setUserData] = useState(user || {});
   const [emailUpdate, setEmailUpdate] = useState(false);
   const [phoneUpdate, setPhoneUpdate] = useState(false);
+  // Email/phone changes must be confirmed with the current password.
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [msg, setMsg] = useState('');
 
@@ -59,20 +63,38 @@ export const ProfilePage = () => {
     }
   };
 
+  const requirePassword = () => {
+    if (!currentPassword) {
+      setPasswordError('Enter your current password to confirm this change');
+      return false;
+    }
+    setPasswordError('');
+    return true;
+  };
+
+  const resetCredentialEdit = () => {
+    setCurrentPassword('');
+    setPasswordError('');
+  };
+
   const handleEmailSave = async () => {
+    if (!requirePassword()) return;
     try {
-      await dispatch(updateEmail(userData.email)).unwrap();
+      await dispatch(updateEmail({ email: userData.email, currentPassword })).unwrap();
       setEmailUpdate(false);
-    } catch (err) {
+      if (!phoneUpdate) resetCredentialEdit();
+    } catch {
       // Toast handles error feedback
     }
   };
 
   const handlePhoneSave = async () => {
+    if (!requirePassword()) return;
     try {
-      await dispatch(updatePhone(userData.phone)).unwrap();
+      await dispatch(updatePhone({ phone: userData.phone, currentPassword })).unwrap();
       setPhoneUpdate(false);
-    } catch (err) {
+      if (!emailUpdate) resetCredentialEdit();
+    } catch {
       // Toast handles error feedback
     }
   };
@@ -216,6 +238,23 @@ export const ProfilePage = () => {
               }
             />
           </div>
+
+          {(emailUpdate || phoneUpdate) && (
+            <Input
+              label="Current password"
+              name="currentPassword"
+              type="password"
+              autoComplete="current-password"
+              value={currentPassword}
+              onChange={(e) => {
+                setCurrentPassword(e.target.value);
+                if (passwordError) setPasswordError('');
+              }}
+              leftIcon={FaLock}
+              error={passwordError}
+              helperText="Required to change your email or phone number"
+            />
+          )}
         </Card>
 
         {/* Work & Financial Details Card */}

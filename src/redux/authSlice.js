@@ -92,7 +92,7 @@ export const sendResetOtp = createAsyncThunk(
                 return rejectWithValue(errorMsg);
             }
 
-            toast.success("Reset OTP sent to your email!");
+            toast.success(result?.message || "If an account exists for this email, an OTP has been sent to it");
             return result;
 
         } catch (error) {
@@ -215,14 +215,14 @@ export const updateProfile = createAsyncThunk('updateProfile', async (data, { re
     }
 });
 
-export const updatePhone = createAsyncThunk('updatePhone', async (phone, { rejectWithValue }) => {
+export const updatePhone = createAsyncThunk('updatePhone', async ({ phone, currentPassword }, { rejectWithValue }) => {
     try {
 
         const response = await fetch(`${API_BASE_URL}/profile/update-phone`, {
             method: 'PATCH',
             headers: getAuthHeaders(),
             credentials: 'include',
-            body: JSON.stringify({ phone })
+            body: JSON.stringify({ phone, currentPassword })
         });
         const result = await response.json();
 
@@ -242,14 +242,14 @@ export const updatePhone = createAsyncThunk('updatePhone', async (phone, { rejec
     }
 });
 
-export const updateEmail = createAsyncThunk('updateEmail', async (email, { rejectWithValue }) => {
+export const updateEmail = createAsyncThunk('updateEmail', async ({ email, currentPassword }, { rejectWithValue }) => {
     try {
 
         const response = await fetch(`${API_BASE_URL}/profile/update-email`, {
             method: 'PATCH',
             headers: getAuthHeaders(),
             credentials: 'include',
-            body: JSON.stringify({ email })
+            body: JSON.stringify({ email, currentPassword })
         });
         const result = await response.json();
 

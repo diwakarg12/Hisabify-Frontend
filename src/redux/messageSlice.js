@@ -120,7 +120,7 @@ const messageSlice = createSlice({
             })
             .addCase(sendMessage.fulfilled, (state, action) => {
                 state.messageLoading = false
-                state.messages = [...state.messages, action.payload.message]
+                state.messages = [...state.messages, action.payload.data]
                 state.error = null
             })
             .addCase(sendMessage.rejected, (state, action) => {
