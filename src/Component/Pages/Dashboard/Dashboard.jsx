@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { getAllGroup } from '../../../redux/groupSlice';
-import { getExpenses, deleteExpense } from '../../../redux/expenseSlice';
+import { getExpenses, deleteExpense, selectExpenseList } from '../../../redux/expenseSlice';
 import { formatMoney, CATEGORY_COLORS, formatRelativeDate } from '../../../helpers/formatters';
 import { calculatePersonalMonthSpend } from '../../../helpers/balanceCalculator';
 import { isLegacyLendBorrow, summarizeContacts } from '../../../helpers/lendBorrow';
@@ -14,10 +14,8 @@ import Card from '../../Common/Primitives/Card';
 import Button from '../../Common/Primitives/Button';
 import Badge from '../../Common/Primitives/Badge';
 import EmptyState from '../../Common/Primitives/EmptyState';
-import AddExpenseModal from '../ExpenseListPage/AddExpenseModal';
-import AddLendBorrowModal from '../ExpenseListPage/AddLendBorrowModal';
-import SettleUpModal from '../ExpenseListPage/SettleUpModal';
-import ScanAndPayModal from '../../Common/ScanAndPay/ScanAndPayModal';
+// Dialogs load the first time they are opened (#9).
+import { AddExpenseModal, AddLendBorrowModal, SettleUpModal } from '../../Common/Lazy/LazyModals';
 import { useConfirm } from '../../Common/Modal/ConfirmDialogContext';
 import { FaPlus, FaHandHoldingUsd, FaReceipt, FaWallet, FaArrowUp, FaArrowDown, FaUsers, FaCalendarAlt, FaTrashAlt, FaQrcode } from 'react-icons/fa';
 
@@ -35,12 +33,11 @@ export const Dashboard = () => {
 
   const { user } = useSelector((state) => state.auth);
   const { groups = [], groupLoading } = useSelector((state) => state.group);
-  const { personalExpenses = [], expenseLoading } = useSelector((state) => state.expense);
+  const expenseLoading = useSelector((state) => state.expense.expenseLoading);
   const summary = useSelector((state) => state.balance.summary);
 
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
   const [isLendBorrowOpen, setIsLendBorrowOpen] = useState(false);
-  const [isScanPayOpen, setIsScanPayOpen] = useState(false);
   const [selectedGroupId, setSelectedGroupId] = useState(null);
   const [settleModalData, setSettleModalData] = useState(CLOSED_SETTLE);
 
@@ -73,14 +70,26 @@ export const Dashboard = () => {
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
 
-  useEffect(() => {
-    dispatch(getAllGroup());
-    dispatch(getExpenses());
-  }, [dispatch]);
-
   // All-time balances for every group plus group spending for the selected
   // month, in one request. Later month changes reload quietly.
   const monthKey = toMonthKey(selectedMonth, selectedYear);
+
+  // My personal expenses of the selected month only (#9). totalCount (all
+  // months) tells whether I have any at all.
+  const personalEntry = useSelector((state) => selectExpenseList(state, null, monthKey));
+  const personalExpenses = personalEntry.items;
+  useEffect(() => {
+    dispatch(getAllGroup());
+    dispatch(getExpenses({ month: monthKey, isBackground: personalEntry.status === 'loaded' }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dispatch]);
+  // Another month, or the shown month went stale after a change: load it.
+  const personalNeedsLoad = personalEntry.status === 'idle' || personalEntry.stale;
+  useEffect(() => {
+    if (!personalNeedsLoad) return;
+    dispatch(getExpenses({ month: monthKey, isBackground: personalEntry.items.length > 0 }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dispatch, monthKey, personalNeedsLoad]);
   const hasSummary = !!summary.data;
   useEffect(() => {
     dispatch(fetchBalanceSummary({ month: monthKey, isBackground: hasSummary }));
@@ -153,7 +162,7 @@ export const Dashboard = () => {
   }, [lendBorrowRecords]);
 
   const top3Categories = getPersonalCategoryBreakdown();
-  const hasAnyData = groups.length > 0 || personalExpenses.length > 0;
+  const hasAnyData = groups.length > 0 || personalExpenses.length > 0 || personalEntry.totalCount > 0;
   const isLoading = groupLoading || expenseLoading;
 
   if (isLoading && !hasAnyData) {

@@ -1,7 +1,7 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { getExpenses, deleteExpense } from '../../../redux/expenseSlice';
+import { getExpenses, deleteExpense, checkExpenseStamp, selectExpenseList } from '../../../redux/expenseSlice';
 import { formatMoney, formatSpentDate, toDateInput, formatAddedOnDate, isExpenseUpdated, CATEGORY_COLORS, isCustomCategory, getCategoryColor } from '../../../helpers/formatters';
 import { isLegacyLendBorrow } from '../../../helpers/lendBorrow';
 import Card from '../../Common/Primitives/Card';
@@ -9,10 +9,10 @@ import Button from '../../Common/Primitives/Button';
 import Badge from '../../Common/Primitives/Badge';
 import Input from '../../Common/Primitives/Input';
 import EmptyState from '../../Common/Primitives/EmptyState';
-import AddExpenseModal from './AddExpenseModal';
-import SettleUpModal from './SettleUpModal';
+import { AddExpenseModal, SettleUpModal } from '../../Common/Lazy/LazyModals';
 import GroupBalancesPanel from '../../Common/Balances/GroupBalancesPanel';
-import { fetchGroupBalances } from '../../../redux/balanceSlice';
+import { fetchGroupBalances, toMonthKey } from '../../../redux/balanceSlice';
+import usePolling from '../../../helpers/usePolling';
 import { useConfirm } from '../../Common/Modal/ConfirmDialogContext';
 import {
   FaSearch,
@@ -62,11 +62,12 @@ export const ExpenseContainer = () => {
 
   const { user } = useSelector((state) => state.auth);
   const { groups = [] } = useSelector((state) => state.group);
-  const expenses = useSelector((state) =>
-    (groupId ? state.expense.groupExpenses[groupId] : state.expense.personalExpenses) || EMPTY_LIST
-  );
-  const listLoaded = useSelector((state) => !!groupId && !!state.expense.groupExpenses[groupId]);
-  const balanceStatus = useSelector((state) => (groupId ? state.balance.byGroup[groupId]?.status : null));
+  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  // Only the selected month is loaded (#9).
+  const monthKey = toMonthKey(selectedMonth, selectedYear);
+  const listEntry = useSelector((state) => selectExpenseList(state, groupId || null, monthKey));
+  const expenses = listEntry.items || EMPTY_LIST;
 
   const group = groups.find((g) => String(g._id) === String(groupId));
 
@@ -82,37 +83,44 @@ export const ExpenseContainer = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedMember, setSelectedMember] = useState('all');
-  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
-
+  // Opening the page always reloads the shown month (quietly when it is
+  // cached), and the group's balances.
   useEffect(() => {
-    const fetchExpenses = (isBackground = false) => {
-      dispatch(getExpenses({ groupId, isBackground }));
-    };
-
-    fetchExpenses(false);
-    const interval = setInterval(() => fetchExpenses(true), 15000);
-    return () => clearInterval(interval);
-  }, [groupId, dispatch]);
-
-  // Balances are reloaded only when the group's list actually changed (the
-  // 15 s poll found something new), not on every poll. The user's own
-  // changes are covered by redux/balanceListeners.js; a refresh already in
-  // flight is not repeated.
-  const listSignature = useMemo(() => {
-    if (!groupId) return null;
-    let latest = '';
-    for (const e of expenses) {
-      const stamp = `${e?.updatedAt || ''}|${e?._id || ''}`;
-      if (stamp > latest) latest = stamp;
-    }
-    return `${expenses.length}:${latest}`;
-  }, [groupId, expenses]);
-  useEffect(() => {
-    if (!groupId || !listLoaded || balanceStatus === 'loading') return;
-    dispatch(fetchGroupBalances({ groupId, isBackground: true }));
+    dispatch(getExpenses({ groupId: groupId || null, month: monthKey, isBackground: listEntry.status === 'loaded' }));
+    if (groupId) dispatch(fetchGroupBalances({ groupId, isBackground: true }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dispatch, groupId, listLoaded, listSignature]);
+  }, [dispatch, groupId]);
+
+  // Another month, or the shown month went stale (a change by me or, found by
+  // the check below, by someone else): load it. A cached, fresh month is shown
+  // as it is. A load already running is not repeated (thunk condition).
+  const needsLoad = listEntry.status === 'idle' || listEntry.stale;
+  useEffect(() => {
+    if (!needsLoad) return;
+    dispatch(getExpenses({ groupId: groupId || null, month: monthKey, isBackground: listEntry.items.length > 0 }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dispatch, groupId, monthKey, needsLoad]);
+
+  // Every 15 s while the tab is visible: ask only whether anything changed.
+  // On a change the lists go stale (the effect above reloads the month) and
+  // the group's balances are reloaded. My own changes refresh balances
+  // through redux/balanceListeners.js.
+  const listStatusRef = useRef(listEntry.status);
+  listStatusRef.current = listEntry.status;
+  usePolling(
+    async () => {
+      // A month that failed to load is retried here.
+      if (listStatusRef.current === 'failed') {
+        dispatch(getExpenses({ groupId: groupId || null, month: monthKey, isBackground: true }));
+      }
+      const result = await dispatch(checkExpenseStamp({ groupId: groupId || null }));
+      if (result.payload?.changed && groupId) {
+        dispatch(fetchGroupBalances({ groupId, isBackground: true }));
+      }
+    },
+    15000,
+    { resetKey: groupId || 'personal' }
+  );
 
   // Always read the selected expense from the store so the detail pane shows
   // the latest version after an edit and disappears after a delete.
@@ -230,7 +238,7 @@ export const ExpenseContainer = () => {
           groupId: groupId || null,
         })
       ).unwrap();
-      dispatch(getExpenses(groupId || null));
+      // The list updates by itself (the slice removes the row and reloads the month).
       setSelectedExpenseId(null);
       setIsMobileDetailOpen(false);
     }

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { addExpense, editExpense, getExpenses } from '../../../redux/expenseSlice';
+import { addExpense, editExpense } from '../../../redux/expenseSlice';
 import { fetchGroupBalances, selectSummaryGroup } from '../../../redux/balanceSlice';
 import { formatMoney, toDateInput, expenseDateRange, checkExpenseDate } from '../../../helpers/formatters';
 import { parseRupeesToPaise, AMOUNT_ERROR } from '../../../helpers/money';
@@ -43,7 +43,6 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
 
   const groups = useSelector((state) => state.group.groups) || EMPTY;
   const user = useSelector((state) => state.auth.user);
-  const hasGroupList = useSelector((state) => !!state.expense.groupExpenses?.[groupId]);
   const cachedGroup = useSelector((state) => state.balance.byGroup[groupId]);
   const summaryGroup = useSelector((state) => selectSummaryGroup(state, groupId));
   // Server balances for this group: the group's own entry, else the summary's.
@@ -266,9 +265,8 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
           })
         ).unwrap();
       }
-      // Balances refresh by themselves (redux/balanceListeners.js). The group's
-      // expense list is refreshed only if it is loaded.
-      if (hasGroupList) dispatch(getExpenses({ groupId, isBackground: true }));
+      // Balances refresh by themselves (redux/balanceListeners.js), and so
+      // does the expense list on screen (the slice marks it stale, #9).
       setIsSubmitting(false);
       setSuccess({ from: labelFor(fromKey), to: labelFor(toKey), amount: numericAmount, moved: moveEffective });
       setTimeout(() => {

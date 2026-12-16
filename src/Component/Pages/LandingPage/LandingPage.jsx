@@ -1,11 +1,15 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import Header from '../../Common/Header/Header.jsx';
 import SideNav from '../../Common/SideNavBar/SideNav.jsx';
-import AddExpenseModal from '../ExpenseListPage/AddExpenseModal.jsx';
+import { AddExpenseModal } from '../../Common/Lazy/LazyModals';
 import { FaPlus } from 'react-icons/fa';
+import ChunkErrorBoundary from '../../Common/Lazy/ChunkErrorBoundary.jsx';
+import { PageSpinner } from '../../Common/Lazy/Spinner.jsx';
 
 const LandingPage = ({ children }) => {
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
+  const { pathname } = useLocation();
 
   return (
     <div className="h-screen max-h-screen overflow-hidden flex flex-col bg-[var(--bg-page)] text-[var(--text-primary)] font-sans">
@@ -24,7 +28,11 @@ const LandingPage = ({ children }) => {
         {/* Center Content Scroll Area Only */}
         <main className="flex-1 h-full overflow-y-auto p-4 md:p-6 pb-20 md:pb-6 w-full">
           <div className="max-w-7xl mx-auto">
-            {children}
+            {/* The header and side bar stay while a page's code loads (#9).
+                The error message clears when the route changes. */}
+            <ChunkErrorBoundary resetKey={pathname}>
+              <Suspense fallback={<PageSpinner />}>{children}</Suspense>
+            </ChunkErrorBoundary>
           </div>
         </main>
 

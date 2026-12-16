@@ -12,7 +12,7 @@ import Card from '../../Common/Primitives/Card';
 import Button from '../../Common/Primitives/Button';
 import Input from '../../Common/Primitives/Input';
 import EmptyState from '../../Common/Primitives/EmptyState';
-import AddLendBorrowModal from '../ExpenseListPage/AddLendBorrowModal';
+import { AddLendBorrowModal } from '../../Common/Lazy/LazyModals';
 import { useConfirm } from '../../Common/Modal/ConfirmDialogContext';
 import {
   FaSearch,

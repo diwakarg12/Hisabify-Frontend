@@ -1,20 +1,27 @@
 //#region imports
-import React from "react";
-import Loginsignup from "../Component/Pages/LoginSignup/Loginsignup";
+import React, { Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useSelector } from "react-redux";
-import LandingPage from "../Component/Pages/LandingPage/LandingPage";
-import ProfilePage from "../Component/Pages/ProfilePage/ProfilePage";
-import Dashboard from "../Component/Pages/Dashboard/Dashboard";
-import TeamList from "../Component/Pages/ExpenseListPage/TeamList";
-import ExpenseContainer from "../Component/Pages/ExpenseListPage/ExpenseContainer";
-import LendBorrowContainer from "../Component/Pages/LendBorrowPage/LendBorrowContainer";
 import WithAuthRoutes from "../helpers/withAuthRoutes";
-import Contact from "../Component/Pages/Contact/Contact";
-import Setting from "../Component/Pages/Setting/Setting";
-import NotFound from "../Component/NotFound";
-import Home from "../Component/Pages/Home/Home";
-import ResetPassword from "../Component/Common/ResetPassword/ResetPassword";
+import { lazyWithRetry, prefetch } from "../helpers/lazyPage";
+import ChunkErrorBoundary from "../Component/Common/Lazy/ChunkErrorBoundary";
+import { PageSpinner } from "../Component/Common/Lazy/Spinner";
+
+// Every page is its own chunk, loaded when first opened (#9).
+const loadLandingPage = () => import("../Component/Pages/LandingPage/LandingPage");
+const loadDashboard = () => import("../Component/Pages/Dashboard/Dashboard");
+const Loginsignup = lazyWithRetry(() => import("../Component/Pages/LoginSignup/Loginsignup"));
+const LandingPage = lazyWithRetry(loadLandingPage);
+const ProfilePage = lazyWithRetry(() => import("../Component/Pages/ProfilePage/ProfilePage"));
+const Dashboard = lazyWithRetry(loadDashboard);
+const TeamList = lazyWithRetry(() => import("../Component/Pages/ExpenseListPage/TeamList"));
+const ExpenseContainer = lazyWithRetry(() => import("../Component/Pages/ExpenseListPage/ExpenseContainer"));
+const LendBorrowContainer = lazyWithRetry(() => import("../Component/Pages/LendBorrowPage/LendBorrowContainer"));
+const Contact = lazyWithRetry(() => import("../Component/Pages/Contact/Contact"));
+const Setting = lazyWithRetry(() => import("../Component/Pages/Setting/Setting"));
+const NotFound = lazyWithRetry(() => import("../Component/NotFound"));
+const Home = lazyWithRetry(() => import("../Component/Pages/Home/Home"));
+const ResetPassword = lazyWithRetry(() => import("../Component/Common/ResetPassword/ResetPassword"));
 
 //#endregion
 
@@ -31,12 +38,11 @@ const RoutesConfig = () => {
   //#endregion
 
   //#region Component hooks
+  // Once logged in, fetch the app shell and the Dashboard while the browser
+  // is idle, so opening them doesn't wait for a download.
   React.useEffect(() => {
-    // Anything in here is fired on component mount.
-    return () => {
-      // Anything in here is fired on component unmount.
-    };
-  }, []);
+    if (isAuthenticated) prefetch(loadLandingPage, loadDashboard);
+  }, [isAuthenticated]);
 
   React.useEffect(() => {
     // Anything in here is fired on component update.
@@ -65,9 +71,7 @@ const RoutesConfig = () => {
       path: "/login",
       element:
         sessionChecking ? (
-          <div className="min-h-screen flex items-center justify-center bg-gray-100" aria-label="Loading">
-            <div className="w-8 h-8 rounded-full border-4 border-[#269685]/30 border-t-[#269685] animate-spin" />
-          </div>
+          <PageSpinner fullScreen />
         ) : isAuthenticated ? (
           <Navigate to={"/dashboard"} replace />
         ) : (
@@ -168,11 +172,15 @@ const RoutesConfig = () => {
   //#region Component renders
   return (
     <BrowserRouter>
-      <Routes>
-        {routes.map((props) => (
-          <Route key={props.path} path={props.path} element={props.element} />
-        ))}
-      </Routes>
+      <ChunkErrorBoundary>
+        <Suspense fallback={<PageSpinner fullScreen />}>
+          <Routes>
+            {routes.map((props) => (
+              <Route key={props.path} path={props.path} element={props.element} />
+            ))}
+          </Routes>
+        </Suspense>
+      </ChunkErrorBoundary>
     </BrowserRouter>
   );
   //#endregion

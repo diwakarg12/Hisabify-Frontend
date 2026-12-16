@@ -3,7 +3,7 @@ import NotificationTile from './NotificationTile';
 import { FaTimes, FaBell, FaCheckDouble } from 'react-icons/fa';
 import { api } from '../../../api/client';
 
-export const NotificationDialog = ({ open, onClose }) => {
+export const NotificationDialog = ({ open, onClose, onUnreadChange }) => {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -14,6 +14,7 @@ export const NotificationDialog = ({ open, onClose }) => {
       const data = await api.get('/notification/getAll');
       setNotifications(data.notifications || []);
       setUnreadCount(data.unreadCount || 0);
+      onUnreadChange?.(data.unreadCount || 0);
     } catch (err) {
       console.error('Failed to load notifications:', err);
     } finally {
@@ -31,6 +32,8 @@ export const NotificationDialog = ({ open, onClose }) => {
     try {
       await api.put('/notification/markAllRead');
       setUnreadCount(0);
+      // The header badge goes to 0 at once, not at its next check.
+      onUnreadChange?.(0);
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
     } catch (err) {
       console.error('Failed to mark all as read:', err);

@@ -12,8 +12,7 @@ import Badge from '../../Common/Primitives/Badge';
 import EmptyState from '../../Common/Primitives/EmptyState';
 import AddTeam from '../../Common/AddTeam/AddTeam';
 import Invite from '../../Common/Invite/Invite';
-import AddExpenseModal from './AddExpenseModal';
-import SettleUpModal from './SettleUpModal';
+import { AddExpenseModal, SettleUpModal } from '../../Common/Lazy/LazyModals';
 import { useConfirm } from '../../Common/Modal/ConfirmDialogContext';
 import { FaPlus, FaUsers, FaUserPlus, FaEllipsisV, FaTrashAlt, FaPen, FaCalendarAlt } from 'react-icons/fa';
 

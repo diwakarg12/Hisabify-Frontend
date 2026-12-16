@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { addExpense, editExpense, getExpenses } from '../../../redux/expenseSlice';
+import { addExpense, editExpense } from '../../../redux/expenseSlice';
 import {
   formatMoney,
   todayIST,
@@ -254,7 +254,8 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
       } else {
         await dispatch(addExpense({ groupId: selectedGroup || null, data: payload })).unwrap();
       }
-      dispatch(getExpenses(selectedGroup || null));
+      // The lists update by themselves: the slice puts the row in its month
+      // and the page on screen reloads that month (#9).
       setIsSubmitting(false);
       setErrors({});
       onClose();

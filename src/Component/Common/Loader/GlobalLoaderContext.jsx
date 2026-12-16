@@ -67,6 +67,8 @@ export const GlobalLoaderProvider = ({ children }) => {
         getHeaderVal(headers, "x-background-sync") === "true" ||
         (typeof resource === "string" &&
           (resource.includes("/notification/getAll") ||
+            resource.includes("/notification/unread-count") ||
+            resource.includes("/expense/stamp") ||
             resource.includes("x-background-sync") ||
             resource.includes("isBackground=true")));
 

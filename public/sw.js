@@ -1,4 +1,5 @@
-const CACHE_NAME = 'hisabify-v3';
+// v4 (#9): drops caches that may hold an old index.html.
+const CACHE_NAME = 'hisabify-v4';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -40,6 +41,28 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
+
+  // Page loads (#9): network first, so a new deploy is picked up at once
+  // (an old index.html would point to chunk files that no longer exist).
+  // The cached copy is used only when offline. Never for the API.
+  if (
+    event.request.mode === 'navigate' &&
+    url.origin === self.location.origin &&
+    !url.pathname.startsWith('/api/')
+  ) {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.ok) {
+            const copy = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match('/index.html').then((cached) => cached || caches.match('/')))
+    );
+    return;
+  }
 
   // Exclude cross-origin API requests and backend endpoints from static caching
   if (

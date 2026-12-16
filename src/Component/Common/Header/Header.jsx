@@ -1,13 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { logout } from '../../../redux/authSlice';
 import { getReceivedRequests } from '../../../redux/requestSlice';
 import Logo from '../Primitives/Logo';
 import Button from '../Primitives/Button';
-import RequestDailog from '../Request/RequestDailog';
-import NotificationDialog from '../Notification/NotificationDialog';
-import ScanAndPayModal from '../ScanAndPay/ScanAndPayModal';
+// Dialogs load the first time they are opened (#9); the QR library only with the scanner.
+import { RequestDailog, NotificationDialog, ScanAndPayModal } from '../Lazy/LazyModals';
+import usePolling from '../../../helpers/usePolling';
 import { FaBell, FaUserPlus, FaSignOutAlt, FaMoon, FaSun, FaChartPie, FaQrcode } from 'react-icons/fa';
 import { cldThumb } from '../../../helpers/cloudinaryUrl';
 import { api } from '../../../api/client';
@@ -24,22 +24,19 @@ export const Header = () => {
   const [unreadNotifs, setUnreadNotifs] = useState(0);
   const [isDarkMode, setIsDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
 
-  useEffect(() => {
-    if (!isAuthenticated) return;
-
-    const fetchUnreadCount = async () => {
+  // Badge: only the unread count, every 30 s while the tab is visible (#9).
+  usePolling(
+    async () => {
       try {
-        const data = await api.get('/notification/getAll', { background: true });
+        const data = await api.get('/notification/unread-count', { background: true });
         setUnreadNotifs(data.unreadCount || 0);
-      } catch (err) {
-        // silent catch
+      } catch {
+        // silent: the next check tries again
       }
-    };
-
-    fetchUnreadCount();
-    const interval = setInterval(fetchUnreadCount, 25000); // Check every 25s
-    return () => clearInterval(interval);
-  }, [isAuthenticated]);
+    },
+    30000,
+    { enabled: Boolean(isAuthenticated) }
+  );
 
   const toggleDarkMode = () => {
     const nextDark = !isDarkMode;
@@ -136,7 +133,7 @@ export const Header = () => {
                 </span>
               )}
             </button>
-            <NotificationDialog open={openNotifications} onClose={() => setOpenNotifications(false)} />
+            <NotificationDialog open={openNotifications} onClose={() => setOpenNotifications(false)} onUnreadChange={setUnreadNotifs} />
 
             {/* Profile Avatar */}
             <Link
