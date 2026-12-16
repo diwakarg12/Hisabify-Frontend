@@ -1,5 +1,6 @@
 import { createSlice } from "@reduxjs/toolkit";
-import { createAsyncThunk } from "@reduxjs/toolkit";
+import { createAsyncThunk, isAnyOf } from "@reduxjs/toolkit";
+import { logout } from "./authSlice";
 import { toast } from "react-toastify";
 import { API_BASE_URL, getAuthHeaders } from "../config/Api";
 
@@ -323,6 +324,10 @@ const groupSlice = createSlice({
                 state.groupLoading = false;
                 state.error = action.payload;
             })
+
+            // Clear this user's groups on logout so the next user never sees them.
+            // The token is removed whether or not the server call succeeded.
+            .addMatcher(isAnyOf(logout.fulfilled, logout.rejected), () => initialState)
     }
 });
 
