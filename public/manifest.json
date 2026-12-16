@@ -6,29 +6,18 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
+  "lang": "en",
+  "dir": "ltr",
   "background_color": "#0F1115",
   "theme_color": "#1F7A6C",
+  "prefer_related_applications": false,
   "categories": ["finance", "utilities", "productivity"],
   "icons": [
-    {
-      "src": "/logo-dark.png",
-      "type": "image/png",
-      "sizes": "192x192",
-      "purpose": "any"
-    },
-    {
-      "src": "/logo-dark.png",
-      "type": "image/png",
-      "sizes": "512x512",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/apple-touch-icon.png",
-      "type": "image/png",
-      "sizes": "180x180",
-      "purpose": "any"
-    }
+    { "src": "/icons/icon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any" },
+    { "src": "/icons/maskable-192.png", "type": "image/png", "sizes": "192x192", "purpose": "maskable" },
+    { "src": "/icons/maskable-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" },
+    { "src": "/icons/icon.svg", "type": "image/svg+xml", "sizes": "any", "purpose": "any" }
   ],
   "shortcuts": [
     {
@@ -36,14 +25,14 @@
       "short_name": "Add",
       "description": "Record a new expense",
       "url": "/myexpense",
-      "icons": [{ "src": "/logo-dark.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/icons/shortcut-96.png", "type": "image/png", "sizes": "96x96" }]
     },
     {
       "name": "Lend & Borrow",
       "short_name": "Lend",
       "description": "Check lend & borrow ledger",
       "url": "/lend-borrow",
-      "icons": [{ "src": "/logo-dark.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/icons/shortcut-96.png", "type": "image/png", "sizes": "96x96" }]
     }
   ]
 }

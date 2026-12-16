@@ -2,9 +2,11 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import swPlugin from "./pwa/swPlugin.js";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  // swPlugin (#10) writes dist/sw.js with the list of built files (build only).
+  plugins: [react(), tailwindcss(), swPlugin()],
   base: "/",
   build: {
     rollupOptions: {
