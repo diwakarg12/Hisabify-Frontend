@@ -34,7 +34,7 @@ import { searchUser, removeUser, removeDummyUser, getAllGroup } from "../../../r
 import FullScreenLoader from "../Loader/FullScreenLoader";
 import { useGlobalLoader } from "../Loader/GlobalLoaderContext";
 import { toast } from "react-toastify";
-import { API_BASE_URL, getAuthHeaders } from "../../../config/Api";
+import { api, showError } from "../../../api/client";
 //#endregion
 
 const Invite = ({ openInvite, handleClose, group }) => {
@@ -156,26 +156,13 @@ const Invite = ({ openInvite, handleClose, group }) => {
     if (!dummyName.trim()) return;
     try {
       setLoading(true);
-      const response = await fetch(
-        `${API_BASE_URL}/group/add-dummy/${group._id}`,
-        {
-          method: "POST",
-          headers: getAuthHeaders(),
-          credentials: "include",
-          body: JSON.stringify({ name: dummyName.trim() }),
-        }
-      );
-      const result = await response.json();
-      if (!response.ok) {
-        toast.error(result?.message || "Failed to add dummy user");
-        return;
-      }
+      const result = await api.post(`/group/add-dummy/${group._id}`, { name: dummyName.trim() });
       toast.success(`"${dummyName.trim()}" added as dummy user`);
       setDummyMembers(result.dummyMembers);
       setDummyName("");
       setMemberTab("dummy");
     } catch (err) {
-      toast.error("Something went wrong");
+      showError(err, "Failed to add dummy user");
     } finally {
       setLoading(false);
     }

@@ -2,6 +2,7 @@
 import React from "react";
 import Loginsignup from "../Component/Pages/LoginSignup/Loginsignup";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { useSelector } from "react-redux";
 import LandingPage from "../Component/Pages/LandingPage/LandingPage";
 import ProfilePage from "../Component/Pages/ProfilePage/ProfilePage";
 import Dashboard from "../Component/Pages/Dashboard/Dashboard";
@@ -23,6 +24,7 @@ import ResetPassword from "../Component/Common/ResetPassword/ResetPassword";
 //#region Function Component
 const RoutesConfig = () => {
   //#region Component states
+  const isAuthenticated = useSelector((store) => store.auth.isAuthenticated);
   //#endregion
 
   //#region Component hooks
@@ -59,8 +61,8 @@ const RoutesConfig = () => {
     {
       path: "/login",
       element:
-        sessionStorage.getItem("user") === "true" ? (
-          <Navigate to={"/"} />
+        isAuthenticated ? (
+          <Navigate to={"/dashboard"} replace />
         ) : (
           <Loginsignup />
         ),

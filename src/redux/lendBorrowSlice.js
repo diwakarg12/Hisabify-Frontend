@@ -1,7 +1,5 @@
-import { createSlice, createAsyncThunk, isAnyOf } from '@reduxjs/toolkit';
-import { toast } from 'react-toastify';
-import { API_BASE_URL, getAuthHeaders } from '../config/Api';
-import { logout } from './authSlice';
+import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+import { api, showError } from '../api/client';
 
 // Lend & Borrow records (#5), as the logged-in user sees them. Each record is
 // already from "my" side: direction 'lent' | 'borrowed', counterparty, shared,
@@ -14,16 +12,12 @@ const initialState = {
     error: null,
 };
 
-const call = async (method, path, body, isBackground = false) => {
-    const response = await fetch(`${API_BASE_URL}/lend-borrow${path}`, {
-        method,
-        headers: getAuthHeaders(isBackground ? { 'x-background-sync': 'true' } : {}),
-        credentials: 'include',
-        body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result?.message || 'Something went wrong');
-    return result;
+const call = (method, path, body, isBackground = false) => {
+    const url = `/lend-borrow${path}`;
+    const options = { background: isBackground };
+    if (method === 'GET') return api.get(url, options);
+    if (method === 'DELETE') return api.delete(url, options);
+    return api[method.toLowerCase()](url, body, options);
 };
 
 export const fetchLendBorrow = createAsyncThunk(
@@ -32,7 +26,7 @@ export const fetchLendBorrow = createAsyncThunk(
         try {
             return (await call('GET', '', undefined, isBackground)).records || [];
         } catch (error) {
-            if (!isBackground) toast.error(error.message);
+            if (!isBackground) showError(error);
             return rejectWithValue(error.message);
         }
     }
@@ -69,7 +63,7 @@ export const deleteLendBorrow = createAsyncThunk(
             await call('DELETE', `/${id}`);
             return { id };
         } catch (error) {
-            toast.error(error.message);
+            showError(error);
             return rejectWithValue(error.message);
         }
     }
@@ -116,8 +110,8 @@ const lendBorrowSlice = createSlice({
             .addCase(deleteLendBorrow.fulfilled, (state, action) => {
                 state.records = state.records.filter((r) => r.id !== action.payload.id);
             })
-            // Clear this user's records on logout so the next user never sees them.
-            .addMatcher(isAnyOf(logout.fulfilled, logout.rejected), () => initialState);
+            // Cleared on logout / session end by the root reducer (store.js).
+            ;
     },
 });
 

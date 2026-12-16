@@ -1,8 +1,7 @@
 import { createSlice } from '@reduxjs/toolkit'
-import { createAsyncThunk, isAnyOf } from '@reduxjs/toolkit';
-import { logout } from './authSlice';
+import { createAsyncThunk } from '@reduxjs/toolkit';
 import { toast } from 'react-toastify';
-import { API_BASE_URL, getAuthHeaders } from '../config/Api';
+import { api, showError } from '../api/client';
 
 const initialState = {
     personalExpenses: [],
@@ -19,30 +18,14 @@ export const getExpenses = createAsyncThunk(
         const isBackground = typeof payload === 'object' ? payload?.isBackground : false;
 
         try {
-            const url = groupId
-                ? `${API_BASE_URL}/expense/getAllExpense/${groupId}`
-                : `${API_BASE_URL}/expense/getAllExpense`;
-
-            const headers = getAuthHeaders(isBackground ? { "x-background-sync": "true" } : {});
-
-            const response = await fetch(url, {
-                method: 'GET',
-                headers,
-                credentials: "include"
-            });
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                toast.error(result?.message);
-                return rejectWithValue(result?.message);
-            }
-
+            const result = await api.get(
+                groupId ? `/expense/getAllExpense/${groupId}` : '/expense/getAllExpense',
+                { background: isBackground }
+            );
             return { groupId, data: result.expense };
-
         } catch (error) {
-            toast.error(error?.message);
-            return rejectWithValue(error?.message || "Something went wrong");
+            showError(error);
+            return rejectWithValue(error.message);
         }
     }
 );
@@ -51,30 +34,12 @@ export const addExpense = createAsyncThunk(
     'expense/addExpense',
     async ({ data, groupId }, { rejectWithValue }) => {
         try {
-            const url = groupId
-                ? `${API_BASE_URL}/expense/add/${groupId}`
-                : `${API_BASE_URL}/expense/add`;
-
-            const response = await fetch(url, {
-                method: 'POST',
-                headers: getAuthHeaders(),
-                credentials: "include",
-                body: JSON.stringify(data)
-            });
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                toast.error(result?.message);
-                return rejectWithValue(result?.message);
-            }
-
+            const result = await api.post(groupId ? `/expense/add/${groupId}` : '/expense/add', data);
             toast.success(data?.type === 'settlement' ? "Settlement recorded!" : "Expense added!");
             return { expense: result.expense, groupId };
-
         } catch (error) {
-            toast.error(error?.message);
-            return rejectWithValue(error?.message);
+            showError(error);
+            return rejectWithValue(error.message);
         }
     }
 );
@@ -84,29 +49,12 @@ export const editExpense = createAsyncThunk(
     'expense/editExpense',
     async ({ data, expenseId, isPersonal, groupId }, { rejectWithValue }) => {
         try {
-            const response = await fetch(
-                `${API_BASE_URL}/expense/edit/${expenseId}`,
-                {
-                    method: 'PATCH',
-                    headers: getAuthHeaders(),
-                    credentials: "include",
-                    body: JSON.stringify(data)
-                }
-            );
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                toast.error(result?.message);
-                return rejectWithValue(result?.message);
-            }
-
+            const result = await api.patch(`/expense/edit/${expenseId}`, data);
             toast.success(result?.updatedExpense?.type === 'settlement' ? "Settlement updated!" : "Expense updated!");
             return { expense: result.updatedExpense, isPersonal, groupId };
-
         } catch (error) {
-            toast.error(error?.message);
-            return rejectWithValue(error?.message);
+            showError(error);
+            return rejectWithValue(error.message);
         }
     }
 );
@@ -116,28 +64,12 @@ export const deleteExpense = createAsyncThunk(
     'expense/deleteExpense',
     async ({ expenseId, isPersonal, groupId }, { rejectWithValue }) => {
         try {
-            const response = await fetch(
-                `${API_BASE_URL}/expense/delete/${expenseId}`,
-                {
-                    method: 'DELETE',
-                    headers: getAuthHeaders(),
-                    credentials: 'include'
-                }
-            );
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                toast.error(result?.message);
-                return rejectWithValue(result?.message);
-            }
-
+            await api.delete(`/expense/delete/${expenseId}`);
             toast.success("Expense deleted!");
             return { expenseId, isPersonal, groupId };
-
         } catch (error) {
-            toast.error(error?.message);
-            return rejectWithValue(error?.message);
+            showError(error);
+            return rejectWithValue(error.message);
         }
     }
 );
@@ -254,9 +186,7 @@ const expenseSlice = createSlice({
                 state.error = action.payload;
             })
 
-            // Clear this user's lists on logout so the next user never sees them.
-            // The token is removed whether or not the server call succeeded.
-            .addMatcher(isAnyOf(logout.fulfilled, logout.rejected), () => initialState)
+            // Cleared on logout / session end by the root reducer (store.js).
     },
 });
 

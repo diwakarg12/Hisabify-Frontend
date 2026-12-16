@@ -1,8 +1,7 @@
 import { createSlice } from "@reduxjs/toolkit";
-import { createAsyncThunk, isAnyOf } from "@reduxjs/toolkit";
-import { logout } from "./authSlice";
+import { createAsyncThunk } from "@reduxjs/toolkit";
 import { toast } from "react-toastify";
-import { API_BASE_URL, getAuthHeaders } from "../config/Api";
+import { api, showError } from "../api/client";
 
 const initialState = {
     groups: [],
@@ -19,27 +18,10 @@ export const searchUser = createAsyncThunk(
         }
 
         try {
-            const response = await fetch(
-                `${API_BASE_URL}/group/searchUser/${encodeURIComponent(query.trim())}`,
-                {
-                    method: 'GET',
-                    headers: getAuthHeaders(),
-                    credentials: 'include',
-                }
-            );
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                toast.error(result?.message || "Search failed");
-                return rejectWithValue(result?.message);
-            }
-
-            return result;
-
+            return await api.get(`/group/searchUser/${encodeURIComponent(query.trim())}`);
         } catch (error) {
-            toast.error(error?.message);
-            return rejectWithValue(error?.message);
+            showError(error, "Search failed");
+            return rejectWithValue(error.message);
         }
     }
 );
@@ -47,72 +29,34 @@ export const searchUser = createAsyncThunk(
 
 export const createGroup = createAsyncThunk('createGroup', async (data, { rejectWithValue }) => {
     try {
-
-        const response = await fetch(`${API_BASE_URL}/group/create`, {
-            method: 'POST',
-            headers: getAuthHeaders(),
-            credentials: 'include',
-            body: JSON.stringify(data)
-        });
-        const result = await response.json();
-
-        if (!response.ok) {
-            toast.error(result?.message);
-            return rejectWithValue(result?.message);
-        }
+        const result = await api.post('/group/create', data);
         toast.success("Group Created !");
         return result;
-
     } catch (error) {
-        toast.error(error?.message);
-        return rejectWithValue(error);
+        showError(error);
+        return rejectWithValue(error.message);
     }
 });
 
 export const updateGroup = createAsyncThunk('updateGroup', async ({ data, groupId }, { rejectWithValue }) => {
     try {
-
-        const response = await fetch(`${API_BASE_URL}/group/update/${groupId}`, {
-            method: 'PUT',
-            headers: getAuthHeaders(),
-            credentials: 'include',
-            body: JSON.stringify(data)
-        });
-        const result = await response.json();
-
-        if (!response.ok) {
-            toast.error(result?.message);
-            return rejectWithValue(result?.message)
-        }
+        const result = await api.put(`/group/update/${groupId}`, data);
         toast.success("Group Updated !");
         return result;
-
     } catch (error) {
-        toast.error(error?.message);
-        return rejectWithValue(error)
+        showError(error);
+        return rejectWithValue(error.message);
     }
 });
 
 export const removeUser = createAsyncThunk('removeUser', async ({ groupId, userId }, { rejectWithValue }) => {
     try {
-
-        const response = await fetch(`${API_BASE_URL}/group/remove-user/${groupId}/${userId}`, {
-            method: 'POST',
-            headers: getAuthHeaders(),
-            credentials: 'include',
-        });
-
-        const result = await response.json();
-        if (!response.ok) {
-            toast.error(result?.message);
-            return rejectWithValue(result?.message);
-        }
+        const result = await api.post(`/group/remove-user/${groupId}/${userId}`);
         toast.success("User removed");
         return result;
-
     } catch (error) {
-        toast.error(error?.message);
-        return rejectWithValue(error)
+        showError(error);
+        return rejectWithValue(error.message);
     }
 });
 
@@ -120,25 +64,12 @@ export const removeDummyUser = createAsyncThunk(
     'removeDummyUser',
     async ({ groupId, dummyId }, { rejectWithValue }) => {
         try {
-            const response = await fetch(
-                `${API_BASE_URL}/group/remove-dummy/${groupId}/${dummyId}`,
-                {
-                    method: 'DELETE',
-                    headers: getAuthHeaders(),
-                    credentials: 'include',
-                }
-            );
-
-            const result = await response.json();
-            if (!response.ok) {
-                toast.error(result?.message || "Failed to remove dummy user");
-                return rejectWithValue(result?.message);
-            }
+            const result = await api.delete(`/group/remove-dummy/${groupId}/${dummyId}`);
             toast.success("Dummy user removed");
             return { groupId, dummyId, dummyMembers: result.dummyMembers };
         } catch (error) {
-            toast.error(error?.message);
-            return rejectWithValue(error?.message);
+            showError(error, "Failed to remove dummy user");
+            return rejectWithValue(error.message);
         }
     }
 );
@@ -147,29 +78,12 @@ export const deleteGroup = createAsyncThunk(
     'deleteGroup',
     async (groupId, { rejectWithValue }) => {
         try {
-            const response = await fetch(
-                `${API_BASE_URL}/group/delete/${groupId}`,
-                {
-                    method: 'DELETE',
-                    headers: getAuthHeaders(),
-                    credentials: 'include',
-                }
-            );
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                toast.error(result?.message || "Failed to delete group");
-                return rejectWithValue(result?.message);
-            }
-
+            const result = await api.delete(`/group/delete/${groupId}`);
             toast.success(result?.message || "Group deleted successfully");
-
             return { groupId };
-
         } catch (error) {
-            toast.error(error?.message);
-            return rejectWithValue(error?.message);
+            showError(error, "Failed to delete group");
+            return rejectWithValue(error.message);
         }
     }
 );
@@ -178,30 +92,11 @@ export const deleteGroup = createAsyncThunk(
 export const getAllGroup = createAsyncThunk(
     'getAllGroup',
     async (_, { rejectWithValue }) => {
-        // const state = getState();
-
-        // if (state.group.groups.length > 0) {
-        //     return rejectWithValue("Groups already fetched");
-        // }
-
         try {
-            const response = await fetch(`${API_BASE_URL}/group/view`, {
-                method: 'GET',
-                headers: getAuthHeaders(),
-                credentials: 'include',
-            });
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                toast.error(result?.message);
-                return rejectWithValue(result?.message);
-            }
-            return result;
-
+            return await api.get('/group/view');
         } catch (error) {
-            toast.error(error?.message);
-            return rejectWithValue(error?.message);
+            showError(error);
+            return rejectWithValue(error.message);
         }
     }
 );
@@ -325,9 +220,7 @@ const groupSlice = createSlice({
                 state.error = action.payload;
             })
 
-            // Clear this user's groups on logout so the next user never sees them.
-            // The token is removed whether or not the server call succeeded.
-            .addMatcher(isAnyOf(logout.fulfilled, logout.rejected), () => initialState)
+            // Cleared on logout / session end by the root reducer (store.js).
     }
 });
 

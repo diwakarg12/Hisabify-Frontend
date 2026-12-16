@@ -1,7 +1,7 @@
 import { createSlice } from "@reduxjs/toolkit";
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import { toast } from 'react-toastify';
-import { API_BASE_URL, getAuthHeaders } from "../config/Api";
+import { api, showError } from "../api/client";
 
 const initialState = {
     messages: [],
@@ -12,53 +12,24 @@ const initialState = {
 
 export const sendMessage = createAsyncThunk("sendMessage", async (data, { rejectWithValue }) => {
     try {
-
-        const response = await fetch(`${API_BASE_URL}/message/send`, {
-            method: "POST",
-            headers: getAuthHeaders(),
-            credentials: "include",
-            body: JSON.stringify(data)
-        });
-
-        const result = await response?.json();
-
-        if (!response.ok) {
-            toast.error(result?.message)
-            return rejectWithValue(result);
-        }
+        const result = await api.post('/message/send', data);
         toast.success("Message sent !")
-
         return result;
-
     } catch (error) {
-        toast.error(error?.message)
-        return rejectWithValue(error?.messages)
+        showError(error);
+        return rejectWithValue(error.message);
     }
 });
 
 
 export const deleteMessage = createAsyncThunk("deleteMessage", async (id, { rejectWithValue }) => {
     try {
-
-        const response = await fetch(`${API_BASE_URL}/message/delete/${id}`, {
-            method: "DELETE",
-            headers: getAuthHeaders(),
-            credentials: "include",
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-            toast.error(result?.message);
-            return rejectWithValue(result);
-        }
-
+        await api.delete(`/message/delete/${id}`);
         toast.success("Message deleted!");
         return { messageId: id };
-
     } catch (error) {
-        toast.error(error.message);
-        return rejectWithValue(error.messages);
+        showError(error);
+        return rejectWithValue(error.message);
     }
 });
 
@@ -73,23 +44,9 @@ export const getAllMessage = createAsyncThunk(
         }
 
         try {
-            const response = await fetch(`${API_BASE_URL}/message/getAll`, {
-                method: "GET",
-                headers: getAuthHeaders(),
-                credentials: "include",
-            });
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                toast.error(result?.message);
-                return rejectWithValue(result?.message);
-            }
-
-            return result;
-
+            return await api.get('/message/getAll');
         } catch (error) {
-            toast.error(error.message);
+            showError(error);
             return rejectWithValue(error.message);
         }
     }

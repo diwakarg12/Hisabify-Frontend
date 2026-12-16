@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hisabify-v2';
+const CACHE_NAME = 'hisabify-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -44,6 +44,9 @@ self.addEventListener('fetch', (event) => {
   // Exclude cross-origin API requests and backend endpoints from static caching
   if (
     url.origin !== self.location.origin ||
+    // The API (#6): same-origin now, and must never be cached (one user's
+    // data would be served to the next).
+    url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/auth') ||
     url.pathname.startsWith('/expense') ||
     url.pathname.startsWith('/group') ||

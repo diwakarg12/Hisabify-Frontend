@@ -1,6 +1,6 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { toast } from "react-toastify";
-import { API_BASE_URL, getAuthHeaders } from "../config/Api";
+import { api, showError } from "../api/client";
 
 const initialState = {
     sentRequest: [],
@@ -20,22 +20,10 @@ export const getReceivedRequests = createAsyncThunk('getReceivedRequests', async
         return rejectWithValue("Received requests already fetched");
     }
     try {
-
-        const response = await fetch(`${API_BASE_URL}/invite/view/received-request`, {
-            method: 'GET',
-            headers: getAuthHeaders(),
-            credentials: 'include'
-        });
-        const result = await response.json();
-        if (!response.ok) {
-            toast.error(result?.message);
-            return rejectWithValue(result?.message);
-        }
-        return result;
-
+        return await api.get('/invite/view/received-request');
     } catch (error) {
-        toast.error(error?.message);
-        return rejectWithValue(error?.message);
+        showError(error);
+        return rejectWithValue(error.message);
     }
 });
 
@@ -49,21 +37,10 @@ export const getSentRequests = createAsyncThunk('getSentRequests', async (groupI
     }
 
     try {
-
-        const response = await fetch(`${API_BASE_URL}/invite/view/sent-request/${groupId}`, {
-            method: 'GET',
-            headers: getAuthHeaders(),
-            credentials: 'include'
-        });
-        const result = await response.json();
-        if (!response.ok) {
-            toast.error(result?.message);
-            return rejectWithValue(result?.message);
-        }
+        const result = await api.get(`/invite/view/sent-request/${groupId}`);
         return { groupId, sentInvitations: result.sentInvitations };
-
     } catch (error) {
-        toast.error(error.message);
+        showError(error);
         return rejectWithValue(error.message);
     }
 })
@@ -71,24 +48,11 @@ export const getSentRequests = createAsyncThunk('getSentRequests', async (groupI
 /* ================= REVIEW RECEIVED REQUEST ================= */
 export const reviewReceivedRequest = createAsyncThunk('reviewReceivedRequest', async ({ status, requestId, groupId }, { rejectWithValue }) => {
     try {
-
-        const response = await fetch(`${API_BASE_URL}/invite/review/${status}/${requestId}/${groupId}`, {
-            method: 'POST',
-            headers: getAuthHeaders(),
-            credentials: 'include'
-        });
-        const result = await response.json();
-
-        if (!response.ok) {
-            toast.error(result?.message);
-            return rejectWithValue(result?.message);
-        }
-
+        const result = await api.post(`/invite/review/${status}/${requestId}/${groupId}`);
         toast.success(`Invitation ${status}`);
         return result;
-
     } catch (error) {
-        toast.error(error.message);
+        showError(error);
         return rejectWithValue(error.message);
     }
 });
@@ -96,24 +60,11 @@ export const reviewReceivedRequest = createAsyncThunk('reviewReceivedRequest', a
 /* ================= SEND INVITATION ================= */
 export const sendInvitation = createAsyncThunk('sendInvitation', async ({ groupId, invitedTo }, { rejectWithValue }) => {
     try {
-
-        const response = await fetch(`${API_BASE_URL}/invite/send/${groupId}`, {
-            method: 'POST',
-            headers: getAuthHeaders(),
-            body: JSON.stringify({ invitedTo }),
-            credentials: 'include'
-        });
-
-        const result = await response.json();
-        if (!response.ok) {
-            toast.error(result?.message);
-            return rejectWithValue(result?.message);
-        }
-
+        const result = await api.post(`/invite/send/${groupId}`, { invitedTo });
         toast.success("Invitation sent");
         return result.invitation;
     } catch (error) {
-        toast.error(error.message);
+        showError(error);
         return rejectWithValue(error.message);
     }
 })

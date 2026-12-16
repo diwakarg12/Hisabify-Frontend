@@ -1,7 +1,5 @@
-import { createSlice, createAsyncThunk, isAnyOf } from '@reduxjs/toolkit';
-import { toast } from 'react-toastify';
-import { API_BASE_URL, getAuthHeaders } from '../config/Api';
-import { logout } from './authSlice';
+import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+import { api, showError } from '../api/client';
 
 // All-time group balances and month spending, computed on the server.
 //   summary: every group the user is in (GET /group/balances/summary)
@@ -14,17 +12,6 @@ const initialState = {
     error: null,
 };
 
-const getJson = async (url, isBackground) => {
-    const response = await fetch(url, {
-        method: 'GET',
-        headers: getAuthHeaders(isBackground ? { 'x-background-sync': 'true' } : {}),
-        credentials: 'include',
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result?.message || 'Could not load balances');
-    return result;
-};
-
 const monthQuery = (month) => (month ? `?month=${encodeURIComponent(month)}` : '');
 
 // month: "YYYY-MM" or null. isBackground: no full-screen loader, no error toast.
@@ -32,9 +19,9 @@ export const fetchBalanceSummary = createAsyncThunk(
     'balance/fetchSummary',
     async ({ month = null, isBackground = false } = {}, { rejectWithValue }) => {
         try {
-            return await getJson(`${API_BASE_URL}/group/balances/summary${monthQuery(month)}`, isBackground);
+            return await api.get(`/group/balances/summary${monthQuery(month)}`, { background: isBackground });
         } catch (error) {
-            if (!isBackground) toast.error(error.message);
+            if (!isBackground) showError(error, 'Could not load balances');
             return rejectWithValue(error.message);
         }
     }
@@ -44,10 +31,10 @@ export const fetchGroupBalances = createAsyncThunk(
     'balance/fetchGroup',
     async ({ groupId, month = null, isBackground = false }, { rejectWithValue }) => {
         try {
-            const data = await getJson(`${API_BASE_URL}/group/${groupId}/balances${monthQuery(month)}`, isBackground);
+            const data = await api.get(`/group/${groupId}/balances${monthQuery(month)}`, { background: isBackground });
             return { groupId, month, data };
         } catch (error) {
-            if (!isBackground) toast.error(error.message);
+            if (!isBackground) showError(error, 'Could not load balances');
             return rejectWithValue(error.message);
         }
     }
@@ -96,9 +83,8 @@ const balanceSlice = createSlice({
                 if (state.byGroup[groupId]?.requestId !== action.meta.requestId) return;
                 state.byGroup[groupId] = { ...state.byGroup[groupId], status: 'failed', requestId: null };
             })
-
-            // The token is removed whether or not the server call succeeded.
-            .addMatcher(isAnyOf(logout.fulfilled, logout.rejected), () => initialState);
+            ;
+            // Cleared on logout / session end by the root reducer (store.js).
     },
 });
 

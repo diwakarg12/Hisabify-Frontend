@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import NotificationTile from './NotificationTile';
 import { FaTimes, FaBell, FaCheckDouble } from 'react-icons/fa';
-import { API_BASE_URL, getAuthHeaders } from '../../../config/Api';
+import { api } from '../../../api/client';
 
 export const NotificationDialog = ({ open, onClose }) => {
   const [notifications, setNotifications] = useState([]);
@@ -11,16 +11,9 @@ export const NotificationDialog = ({ open, onClose }) => {
   const fetchNotifications = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${API_BASE_URL}/notification/getAll`, {
-        method: 'GET',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setNotifications(data.notifications || []);
-        setUnreadCount(data.unreadCount || 0);
-      }
+      const data = await api.get('/notification/getAll');
+      setNotifications(data.notifications || []);
+      setUnreadCount(data.unreadCount || 0);
     } catch (err) {
       console.error('Failed to load notifications:', err);
     } finally {
@@ -36,11 +29,7 @@ export const NotificationDialog = ({ open, onClose }) => {
 
   const handleMarkAllRead = async () => {
     try {
-      await fetch(`${API_BASE_URL}/notification/markAllRead`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
+      await api.put('/notification/markAllRead');
       setUnreadCount(0);
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
     } catch (err) {

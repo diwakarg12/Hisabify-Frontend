@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/:path*",
+      "destination": "https://hisabify-api.vercel.app/api/:path*"
+    },
+    {
       "source": "/((?!assets/|manifest\\.json|sw\\.js|.*\\..*).*)",
       "destination": "/index.html"
     }

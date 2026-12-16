@@ -9,7 +9,7 @@ import RequestDailog from '../Request/RequestDailog';
 import NotificationDialog from '../Notification/NotificationDialog';
 import ScanAndPayModal from '../ScanAndPay/ScanAndPayModal';
 import { FaBell, FaUserPlus, FaSignOutAlt, FaMoon, FaSun, FaChartPie, FaQrcode } from 'react-icons/fa';
-import { API_BASE_URL, getAuthHeaders } from '../../../config/Api';
+import { api } from '../../../api/client';
 
 export const Header = () => {
   const dispatch = useDispatch();
@@ -28,15 +28,8 @@ export const Header = () => {
 
     const fetchUnreadCount = async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/notification/getAll`, {
-          method: 'GET',
-          headers: getAuthHeaders({ 'x-background-sync': 'true' }),
-          credentials: 'include',
-        });
-        const data = await res.json();
-        if (res.ok) {
-          setUnreadNotifs(data.unreadCount || 0);
-        }
+        const data = await api.get('/notification/getAll', { background: true });
+        setUnreadNotifs(data.unreadCount || 0);
       } catch (err) {
         // silent catch
       }
