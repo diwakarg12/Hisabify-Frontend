@@ -4,6 +4,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import { addExpense } from '../../../redux/expenseSlice';
 import { getAllGroup } from '../../../redux/groupSlice';
 import { toast } from 'react-toastify';
+import { todayIST } from '../../../helpers/formatters';
+import { parseRupeesToPaise, AMOUNT_ERROR } from '../../../helpers/money';
 import {
   FaQrcode,
   FaTimes,
@@ -204,8 +206,8 @@ export const ScanAndPayModal = ({ open, onClose }) => {
   };
 
   const handlePayViaUpi = () => {
-    if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
-      toast.error('Please enter a valid amount');
+    if (!parseRupeesToPaise(amount)) {
+      toast.error(AMOUNT_ERROR);
       return;
     }
     if (!title.trim()) {
@@ -230,8 +232,8 @@ export const ScanAndPayModal = ({ open, onClose }) => {
   };
 
   const handleSaveExpense = async () => {
-    if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
-      toast.error('Please enter a valid amount');
+    if (!parseRupeesToPaise(amount)) {
+      toast.error(AMOUNT_ERROR);
       return;
     }
     if (!title.trim()) {
@@ -253,7 +255,7 @@ export const ScanAndPayModal = ({ open, onClose }) => {
         amount: numericAmount,
         category: category || 'other',
         paymentMode: 'UPI',
-        date: new Date().toISOString().split('T')[0],
+        date: todayIST(),
       };
 
       if (expenseType === 'group') {

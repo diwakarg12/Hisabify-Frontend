@@ -1,7 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { addExpense, editExpense, getExpenses } from '../../../redux/expenseSlice';
-import { formatMoney } from '../../../helpers/formatters';
+import {
+  formatMoney,
+  todayIST,
+  toDateInput,
+  expenseDateRange,
+  checkExpenseDate,
+} from '../../../helpers/formatters';
+import { parseRupeesToPaise, splitEqually, AMOUNT_ERROR } from '../../../helpers/money';
 import {
   userKey,
   memberKey,
@@ -41,8 +48,7 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
   const [selectedGroup, setSelectedGroup] = useState(defaultGroupId || '');
   // Payer is stored as a party key ('u:<userId>' | 'd:<dummyId>') so users and guests never collide.
   const [paidBy, setPaidBy] = useState(userKey(user?._id) || '');
-  const [splitMethod, setSplitMethod] = useState('equally'); // 'equally' | 'exact' | 'percentage'
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(todayIST());
   const [receiptImage, setReceiptImage] = useState('');
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -64,7 +70,7 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
         setCategory(expenseToEdit.category || 'other');
         setSelectedGroup(expenseToEdit.groupId || defaultGroupId || '');
         setPaidBy(getPayerKey(expenseToEdit) || userKey(user?._id) || '');
-        setDate(expenseToEdit.date ? expenseToEdit.date.split('T')[0] : new Date().toISOString().split('T')[0]);
+        setDate(toDateInput(expenseToEdit.date));
         setReceiptImage(expenseToEdit.receiptImage || '');
       } else {
         setAmount('');
@@ -72,7 +78,7 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
         setCategory(localStorage.getItem('last_category') || 'foodDining');
         setSelectedGroup(defaultGroupId || '');
         if (user?._id) setPaidBy(userKey(user._id));
-        setDate(new Date().toISOString().split('T')[0]);
+        setDate(todayIST());
         setReceiptImage('');
         setTimeout(() => {
           if (amountInputRef.current) {
@@ -109,21 +115,29 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
       ]
     : [];
 
-  const totalParticipants = members.length || 1;
-  const numericAmount = parseFloat(amount) || 0;
+  // Locked on edit: older records may hold amounts the new rule would reject.
+  const amountPaise = isEditMode ? null : parseRupeesToPaise(amount);
+  const numericAmount = isEditMode ? Number(expenseToEdit?.amount) || 0 : (amountPaise || 0) / 100;
+  const originalDate = isEditMode ? toDateInput(expenseToEdit?.date) : null;
+  const dateRange = expenseDateRange(originalDate);
 
-  // Live split preview with paise reconciliation: the leftover paise (at most a
-  // few) go to the payer's row; if the payer isn't in the split, to the first row.
+  // Live split preview, computed exactly like the server saves it: equal
+  // shares in whole paise, the leftover paise to the payer first, then to the
+  // others in list order.
   const calculateEqualSplits = () => {
-    if (numericAmount <= 0 || totalParticipants === 0) return [];
-    const baseShare = Math.floor((numericAmount / totalParticipants) * 100) / 100;
-    const remainder = Math.round((numericAmount - baseShare * totalParticipants) * 100) / 100;
-    const payerIndex = Math.max(0, members.findIndex((m) => memberKey(m) === paidBy));
-
-    return members.map((m, index) => ({
-      member: m,
-      share: index === payerIndex ? Math.round((baseShare + remainder) * 100) / 100 : baseShare,
-    }));
+    if (isEditMode || !amountPaise || members.length === 0) return [];
+    const payerIndex = members.findIndex((m) => memberKey(m) === paidBy);
+    const order = members.map((_, i) => i);
+    if (payerIndex > 0) {
+      order.splice(payerIndex, 1);
+      order.unshift(payerIndex);
+    }
+    const parts = splitEqually(amountPaise, members.length);
+    const shares = new Array(members.length);
+    order.forEach((idx, k) => {
+      shares[idx] = parts[k] / 100;
+    });
+    return members.map((m, i) => ({ member: m, share: shares[i] }));
   };
 
   // Payer options: real members and guests. In edit mode, keep a payer who has
@@ -147,9 +161,11 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
 
   const validate = () => {
     const errs = {};
-    if (!amount || isNaN(numericAmount) || numericAmount <= 0) {
-      errs.amount = 'Enter a valid amount';
+    if (!isEditMode && !amountPaise) {
+      errs.amount = AMOUNT_ERROR;
     }
+    const dateProblem = checkExpenseDate(date, { unchangedFrom: originalDate });
+    if (dateProblem) errs.date = dateProblem;
     if (!description.trim()) {
       errs.description = 'Description is required';
     }
@@ -266,7 +282,8 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
               <input
                 ref={amountInputRef}
                 type="number"
-                step="any"
+                step="0.01"
+                min="0.01"
                 inputMode="decimal"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
@@ -393,9 +410,14 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
               <input
                 type="date"
                 value={date}
+                min={dateRange.min}
+                max={dateRange.max}
                 onChange={(e) => setDate(e.target.value)}
                 className="tactile-input w-full h-11 px-3 text-sm font-medium"
               />
+              {errors.date && (
+                <p className="text-xs font-medium text-[var(--negative)] mt-1">{errors.date}</p>
+              )}
             </div>
 
             <div>

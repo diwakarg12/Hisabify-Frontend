@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { addExpense, editExpense, getExpenses } from '../../../redux/expenseSlice';
 import { fetchGroupBalances, selectSummaryGroup } from '../../../redux/balanceSlice';
-import { formatMoney } from '../../../helpers/formatters';
+import { formatMoney, toDateInput, expenseDateRange, checkExpenseDate } from '../../../helpers/formatters';
+import { parseRupeesToPaise, AMOUNT_ERROR } from '../../../helpers/money';
 import {
   userKey,
   memberKey,
@@ -16,13 +17,8 @@ import { FaArrowRight, FaCheckCircle, FaExchangeAlt, FaTimes } from 'react-icons
 
 const EMPTY = [];
 
-// Local calendar date as YYYY-MM-DD (not UTC, so late-evening entries keep today's date).
-const toLocalDateInput = (value) => {
-  const d = value ? new Date(value) : new Date();
-  if (Number.isNaN(d.getTime())) return toLocalDateInput();
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
+// India date as YYYY-MM-DD (shared helper; empty → today).
+const toLocalDateInput = toDateInput;
 
 const money = (amt) => formatMoney(amt, 'INR', 'en-IN', !Number.isInteger(Number(amt)));
 
@@ -139,6 +135,7 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
   const [typedAmount, setTypedAmount] = useState(null); // null = not typed, follow suggestion
   const [note, setNote] = useState(expenseToEdit?.description || '');
   const [date, setDate] = useState(toLocalDateInput(expenseToEdit?.date));
+  const dateLimits = expenseDateRange(isEdit ? toLocalDateInput(expenseToEdit.date) : null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(null);
   const [error, setError] = useState('');
@@ -201,9 +198,16 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
       setError('Payer and receiver must be different people');
       return;
     }
-    const numericAmount = parseFloat(amount);
-    if (!numericAmount || numericAmount <= 0) {
-      setError('Enter a valid settlement amount');
+    // The amount is locked on edit (older records may not meet the new rule).
+    const amountPaise = isEdit ? null : parseRupeesToPaise(amount);
+    if (!isEdit && !amountPaise) {
+      setError(AMOUNT_ERROR);
+      return;
+    }
+    const numericAmount = isEdit ? Number(expenseToEdit.amount) : amountPaise / 100;
+    const dateProblem = checkExpenseDate(date, { unchangedFrom: isEdit ? toLocalDateInput(expenseToEdit.date) : null });
+    if (dateProblem) {
+      setError(dateProblem);
       return;
     }
 
@@ -416,7 +420,15 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
               onChange={(e) => setNote(e.target.value)}
             />
 
-            <Input label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+            <Input
+              label="Date"
+              type="date"
+              value={date}
+              min={dateLimits.min}
+              max={dateLimits.max}
+              onChange={(e) => setDate(e.target.value)}
+              required
+            />
 
             <div className="pt-2">
               <Button type="submit" variant="primary" fullWidth isLoading={isSubmitting} disabled={sameParty}>

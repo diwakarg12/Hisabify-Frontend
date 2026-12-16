@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { getExpenses, deleteExpense } from '../../../redux/expenseSlice';
-import { formatMoney, formatRelativeDate, formatAddedOnDate, isExpenseUpdated, CATEGORY_COLORS, isCustomCategory, getCategoryColor } from '../../../helpers/formatters';
+import { formatMoney, formatSpentDate, toDateInput, formatAddedOnDate, isExpenseUpdated, CATEGORY_COLORS, isCustomCategory, getCategoryColor } from '../../../helpers/formatters';
 import Card from '../../Common/Primitives/Card';
 import Button from '../../Common/Primitives/Button';
 import Badge from '../../Common/Primitives/Badge';
@@ -122,15 +122,6 @@ export const ExpenseContainer = () => {
     [expenses, selectedExpenseId]
   );
 
-  useEffect(() => {
-    if (selectedExpense) return;
-    // The selected expense was deleted (or nothing is selected yet): close the
-    // mobile detail and fall back to the first available expense.
-    if (selectedExpenseId) setIsMobileDetailOpen(false);
-    const first = expenses.find((e) => e && !e.isDeleted);
-    setSelectedExpenseId(first ? first._id : null);
-  }, [expenses, selectedExpense, selectedExpenseId]);
-
   // Group member list options for filtering
   const memberOptions = useMemo(() => {
     if (!group) return [];
@@ -145,7 +136,8 @@ export const ExpenseContainer = () => {
     return [...real, ...dummy];
   }, [group]);
 
-  // Filtered & Sorted Expenses (Descending Order by Added on Date / createdAt)
+  // Filtered & sorted expenses: newest spent date first; within a day, the
+  // most recently added first.
   const filteredExpenses = useMemo(() => {
     const list = expenses.filter((item) => {
       if (!item || item.isDeleted) return false;
@@ -158,10 +150,10 @@ export const ExpenseContainer = () => {
         }
       }
 
-      const d = item.date ? new Date(item.date) : new Date();
-
-      const matchMonth = d.getMonth() === Number(selectedMonth);
-      const matchYear = d.getFullYear() === Number(selectedYear);
+      // Read the month from the YYYY-MM-DD text so no timezone can shift it.
+      const ymd = toDateInput(item.date);
+      const matchMonth = Number(ymd.slice(5, 7)) === Number(selectedMonth) + 1;
+      const matchYear = Number(ymd.slice(0, 4)) === Number(selectedYear);
 
       const matchSearch =
         !searchQuery.trim() ||
@@ -184,19 +176,33 @@ export const ExpenseContainer = () => {
       return matchMonth && matchYear && matchSearch && matchCategory && matchMember;
     });
 
-    // Sort strictly by Added On date descending (createdAt descending)
     return list.sort((a, b) => {
-      const createdA = new Date(a.createdAt || a.date || 0).getTime();
-      const createdB = new Date(b.createdAt || b.date || 0).getTime();
+      const dayA = toDateInput(a.date);
+      const dayB = toDateInput(b.date);
+      if (dayA !== dayB) return dayA < dayB ? 1 : -1;
+      const createdA = new Date(a.createdAt || 0).getTime() || 0;
+      const createdB = new Date(b.createdAt || 0).getTime() || 0;
       return createdB - createdA;
     });
   }, [expenses, groupId, selectedMonth, selectedYear, searchQuery, selectedCategory, selectedMember]);
+
+  // The detail pane always shows an expense from the list on screen: when the
+  // selected one is not in it (month, year, category, member or search
+  // changed, or it was deleted), the top expense of the list is selected.
+  useEffect(() => {
+    const inList =
+      selectedExpenseId && filteredExpenses.some((e) => String(e._id) === String(selectedExpenseId));
+    if (inList) return;
+    if (selectedExpenseId) setIsMobileDetailOpen(false);
+    const first = filteredExpenses[0];
+    setSelectedExpenseId(first ? first._id : null);
+  }, [filteredExpenses, selectedExpenseId]);
 
   // Group by sticky dates (maintains descending order)
   const groupedByDate = useMemo(() => {
     const map = {};
     filteredExpenses.forEach((exp) => {
-      const relDate = formatRelativeDate(exp.date);
+      const relDate = formatSpentDate(exp.date);
       if (!map[relDate]) map[relDate] = [];
       map[relDate].push(exp);
     });
@@ -406,7 +412,7 @@ export const ExpenseContainer = () => {
           <div className="flex justify-between py-1 border-b border-[var(--border)]/50">
             <span className="text-[var(--text-secondary)]">{settlement ? 'Date' : 'Spent Date'}</span>
             <span className="font-semibold text-[var(--text-primary)]">
-              {formatRelativeDate(expense.date)}
+              {formatSpentDate(expense.date)}
             </span>
           </div>
 

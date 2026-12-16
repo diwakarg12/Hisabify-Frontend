@@ -221,3 +221,65 @@ export const isExpenseUpdated = (expense) => {
   return !isNaN(updatedTime) && !isNaN(createdTime) && updatedTime - createdTime > 1000;
 };
 
+
+// ─── Expense dates (India time), mirrored from server/src/utils/dates.js ─────
+// Expense dates are "YYYY-MM-DD" strings. They can be from the 1st of last
+// month up to 90 days ahead (counting today).
+const istDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+// Today's date in India as YYYY-MM-DD (not UTC, so entries made after
+// midnight keep today's date).
+export const todayIST = (now = new Date()) => istDateFormatter.format(now);
+
+// A stored date as YYYY-MM-DD for a date input (older records may carry a
+// full timestamp); today when empty.
+export const toDateInput = (value) => {
+  if (!value) return todayIST();
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10);
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? todayIST() : todayIST(d);
+};
+
+const shiftDays = (ymd, days) => {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+};
+
+// Allowed range for an expense date: { min, max } as YYYY-MM-DD.
+// keepDate: an existing (older) date that must stay selectable when editing.
+export const expenseDateRange = (keepDate = null, now = new Date()) => {
+  const today = todayIST(now);
+  const [y, m] = today.split('-').map(Number);
+  let min = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 10);
+  const max = shiftDays(today, 89);
+  if (keepDate && keepDate < min) min = keepDate;
+  return { min, max };
+};
+
+// null when the date is allowed, else a message. unchanged: an edit that
+// keeps the stored date is always fine.
+export const checkExpenseDate = (value, { unchangedFrom = null } = {}) => {
+  if (unchangedFrom && value === unchangedFrom) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return 'Pick a date';
+  const { min, max } = expenseDateRange();
+  if (value < min) return 'Date can be from the 1st of last month only';
+  if (value > max) return 'Date can be at most 90 days ahead';
+  return null;
+};
+
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// Spent date as "16 Dec 2026". Read from the YYYY-MM-DD text, so no timezone
+// can move it to another day.
+export const formatSpentDate = (value) => {
+  if (!value) return '';
+  const ymd = toDateInput(value);
+  const [y, m, d] = ymd.split('-').map(Number);
+  if (!y || !m || !d) return String(value);
+  return `${d} ${MONTH_SHORT[m - 1]} ${y}`;
+};

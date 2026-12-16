@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { addExpense, editExpense, getExpenses } from '../../../redux/expenseSlice';
+import { todayIST, toDateInput, expenseDateRange, checkExpenseDate } from '../../../helpers/formatters';
+import { parseRupeesToPaise, AMOUNT_ERROR } from '../../../helpers/money';
 import Button from '../../Common/Primitives/Button';
 import Input from '../../Common/Primitives/Input';
 import { FaTimes, FaHandHoldingUsd, FaCalendarAlt, FaUser, FaArrowUp, FaArrowDown, FaCheck, FaLock, FaTrashAlt } from 'react-icons/fa';
@@ -25,7 +27,7 @@ export const AddLendBorrowModal = ({
   const [type, setType] = useState(initialType);
   const [personName, setPersonName] = useState(initialPersonName);
   const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(todayIST());
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -62,13 +64,13 @@ export const AddLendBorrowModal = ({
         setPersonName(parsedName.trim());
         setAmount(recordToEdit.amount || '');
         setNote(parsedNote.trim());
-        setDate(recordToEdit.date ? recordToEdit.date.split('T')[0] : new Date().toISOString().split('T')[0]);
+        setDate(toDateInput(recordToEdit.date));
       } else {
         setType(initialType || 'lent');
         setPersonName(initialPersonName || '');
         setAmount('');
         setNote('');
-        setDate(new Date().toISOString().split('T')[0]);
+        setDate(todayIST());
         setTimeout(() => {
           if (amountInputRef.current) {
             amountInputRef.current.focus();
@@ -143,12 +145,17 @@ export const AddLendBorrowModal = ({
 
   if (!isOpen) return null;
 
+  const originalDate = isEditMode ? toDateInput(recordToEdit?.date) : null;
+  const dateRange = expenseDateRange(originalDate);
+
   const validate = () => {
     const errs = {};
-    const numericAmount = parseFloat(amount);
-    if (!amount || isNaN(numericAmount) || numericAmount <= 0) {
-      errs.amount = 'Enter a valid amount';
+    // The amount is locked on edit (older records may not meet the new rule).
+    if (!isEditMode && !parseRupeesToPaise(amount)) {
+      errs.amount = AMOUNT_ERROR;
     }
+    const dateProblem = checkExpenseDate(date, { unchangedFrom: originalDate });
+    if (dateProblem) errs.date = dateProblem;
     if (!personName.trim()) {
       errs.personName = 'Person name is required';
     }
@@ -161,7 +168,7 @@ export const AddLendBorrowModal = ({
     if (!validate()) return;
 
     setIsSubmitting(true);
-    const numericAmount = parseFloat(amount);
+    const numericAmount = isEditMode ? Number(recordToEdit.amount) : parseRupeesToPaise(amount) / 100;
     const cleanPersonName = personName.trim();
 
     const isLent = type === 'lent';
@@ -278,7 +285,8 @@ export const AddLendBorrowModal = ({
               <input
                 ref={amountInputRef}
                 type="number"
-                step="any"
+                step="0.01"
+                min="0.01"
                 inputMode="decimal"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
@@ -356,9 +364,14 @@ export const AddLendBorrowModal = ({
               <input
                 type="date"
                 value={date}
+                min={dateRange.min}
+                max={dateRange.max}
                 onChange={(e) => setDate(e.target.value)}
                 className="tactile-input w-full h-11 px-3 text-sm font-medium"
               />
+              {errors.date && (
+                <p className="text-xs font-medium text-[var(--negative)] mt-1">{errors.date}</p>
+              )}
             </div>
 
             <Input
