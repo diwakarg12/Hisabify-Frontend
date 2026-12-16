@@ -2,6 +2,7 @@ import { createListenerMiddleware, isAnyOf } from '@reduxjs/toolkit';
 import { addExpense, editExpense, deleteExpense } from './expenseSlice';
 import { createGroup, updateGroup, removeUser, removeDummyUser, deleteGroup, getAllGroup } from './groupSlice';
 import { fetchBalanceSummary, fetchGroupBalances } from './balanceSlice';
+import { fetchLendBorrow } from './lendBorrowSlice';
 
 // Keeps server balances fresh after the user changes something, so no screen
 // needs a reload. Only balances that are already loaded are refreshed.
@@ -25,6 +26,11 @@ balanceListener.startListening({
             api.dispatch(fetchGroupBalances({ groupId, month: cached.month || null, isBackground: true }));
         }
         refreshSummary(api);
+        // A settlement may have created, changed or removed a Lend & Borrow
+        // record ("Move to Lend & Borrow"). Refresh the list if it is loaded.
+        if (api.getState().lendBorrow.status !== 'idle') {
+            api.dispatch(fetchLendBorrow({ isBackground: true }));
+        }
     },
 });
 

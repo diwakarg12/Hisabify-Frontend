@@ -138,6 +138,10 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
   const dateLimits = expenseDateRange(isEdit ? toLocalDateInput(expenseToEdit.date) : null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(null);
+  // "Move to Lend & Borrow" (#5): ticked by default for a new settlement; on
+  // edit it shows whether this settlement already has a linked record.
+  const initialMove = isEdit ? !!expenseToEdit.lendBorrowId : true;
+  const [moveToLendBorrow, setMoveToLendBorrow] = useState(initialMove);
   const [error, setError] = useState('');
 
   const sameParty = !!fromKey && fromKey === toKey;
@@ -181,6 +185,26 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
   const iPaid = fromKey === meKey && toKey === otherKey;
   const theyPaid = toKey === meKey && fromKey === otherKey;
 
+  // Two guests can't have a Lend & Borrow record (neither has an account).
+  const isGuestKey = (key) => String(key || '').startsWith('d:');
+  const bothGuests = isGuestKey(fromKey) && isGuestKey(toKey);
+  const moveEffective = moveToLendBorrow && !bothGuests;
+  const moveHint = (() => {
+    if (!fromKey || !toKey || sameParty || bothGuests) return '';
+    const amt = amount && Number(amount) > 0 ? money(amount) : 'the amount';
+    const clean = (k) => labelFor(k).replace(/ \(Guest\)$/, '').replace(/ \(former\)$/, '');
+    const payer = clean(fromKey);
+    const receiver = clean(toKey);
+    let record;
+    if (toKey === meKey) record = `You lent ${payer} ${amt}`;
+    else if (fromKey === meKey) record = `You borrowed ${amt} from ${receiver}`;
+    else record = `${receiver} lent ${payer} ${amt}`;
+    const who = fromKey === meKey ? "You won't pay now" : `${payer} won't pay now`;
+    const guest = isGuestKey(fromKey) ? receiver : isGuestKey(toKey) ? payer : null;
+    const privacy = guest ? ` (a private record for ${guest === 'You' ? 'you' : guest})` : '';
+    return `${who}: ${amt} moves to Lend & Borrow as "${record}"${privacy}. Untick if the money was really paid.`;
+  })();
+
   const setDirection = (from, to) => {
     setTouched(true);
     setFromKey(from);
@@ -222,6 +246,7 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
         if (toKey !== initial.to) data.settlementTo = partyPayloadFromKey(toKey);
         if (trimmedNote !== (expenseToEdit.description || '')) data.description = trimmedNote;
         if (date !== toLocalDateInput(expenseToEdit.date)) data.date = date;
+        if (moveEffective !== initialMove) data.moveToLendBorrow = moveEffective;
         if (Object.keys(data).length) {
           await dispatch(editExpense({ expenseId: expenseToEdit._id, data, isPersonal: false, groupId })).unwrap();
         }
@@ -236,6 +261,7 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
               date,
               paidBy: partyPayloadFromKey(fromKey),
               settlementTo: partyPayloadFromKey(toKey),
+              moveToLendBorrow: moveEffective,
             },
           })
         ).unwrap();
@@ -244,7 +270,7 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
       // expense list is refreshed only if it is loaded.
       if (hasGroupList) dispatch(getExpenses({ groupId, isBackground: true }));
       setIsSubmitting(false);
-      setSuccess({ from: labelFor(fromKey), to: labelFor(toKey), amount: numericAmount });
+      setSuccess({ from: labelFor(fromKey), to: labelFor(toKey), amount: numericAmount, moved: moveEffective });
       setTimeout(() => {
         onClose();
       }, 1800);
@@ -301,6 +327,9 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
                 <span className="font-medium text-[var(--text-primary)]">{success.to}</span>{' '}
                 <span className="font-bold text-[var(--positive)]">{money(success.amount)}</span> recorded
               </p>
+              {success.moved && (
+                <p className="text-xs text-[var(--text-secondary)] mt-1">Moved to Lend &amp; Borrow</p>
+              )}
             </div>
           </div>
         ) : (
@@ -429,6 +458,24 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
               onChange={(e) => setDate(e.target.value)}
               required
             />
+
+            {/* Move to Lend & Borrow */}
+            {!bothGuests && (
+              <div className="p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] space-y-1.5">
+                <label className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={moveToLendBorrow}
+                    onChange={(e) => setMoveToLendBorrow(e.target.checked)}
+                    className="w-4 h-4 accent-[var(--brand)]"
+                  />
+                  Move to Lend &amp; Borrow
+                </label>
+                {moveToLendBorrow && moveHint && (
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed" data-testid="move-hint">{moveHint}</p>
+                )}
+              </div>
+            )}
 
             <div className="pt-2">
               <Button type="submit" variant="primary" fullWidth isLoading={isSubmitting} disabled={sameParty}>
