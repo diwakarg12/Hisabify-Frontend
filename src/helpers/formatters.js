@@ -3,85 +3,38 @@
  * Strict adherence to Product Rules (Section 4.1 & 4.2)
  */
 
-export const CATEGORY_COLORS = {
-  groceries:     '#1D9E75',
-  foodDining:    '#D85A30',
-  transport:     '#378ADD',
-  utilities:     '#7F77DD',
-  health:        '#97C459',
-  entertainment: '#EF9F27',
-  shopping:      '#D4537E',
-  education:     '#185FA5',
-  rent:          '#5F5E5A',
-  lentMoney:     '#10B981',
-  borrowedMoney: '#EF4444',
-  custom:        '#0D9488',
-  other:         '#B4B2A9',
-};
-
 /**
- * Checks if a given category name is a user-created custom category vs standard built-in category
+ * Money as text, e.g. ₹1,23,456 or ₹45.50 (Indian grouping).
+ * The 4th argument picks how paise are shown (#11):
+ * - default ('auto'): paise only when there are any: ₹45.50, ₹1,200
+ * - true: always two decimals: ₹1,200.00 (detail views)
+ * - { compact: true }: whole rupees, for charts and very narrow tiles
+ * The amount is first rounded to whole paise, so float sums never show as ₹0.30000000004.
  */
-export const isCustomCategory = (categoryName) => {
-  if (!categoryName) return false;
-  const normalized = String(categoryName).toLowerCase().trim();
-  const standardCategories = [
-    'groceries',
-    'food & dining',
-    'fooddining',
-    'food',
-    'rent & bills',
-    'rent',
-    'home',
-    'travel & fuel',
-    'transport',
-    'travel',
-    'cab',
-    'fuel',
-    'shopping',
-    'entertainment',
-    'medical',
-    'health',
-    'trip & vacation',
-    'trip',
-    'vacation',
-    'utilities',
-    'bills',
-    'education',
-    'other',
-  ];
-  return !standardCategories.includes(normalized);
-};
-
-/**
- * Format raw amounts into locale-aware money strings.
- * - Always shows currency symbol (e.g. ₹78,167)
- * - Locale-aware grouping (e.g. Indian grouping system ₹1,23,456 for en-IN)
- * - Whole rounding for summaries by default, paise shown only if showPaise = true
- * - Never returns unformatted float
- */
-export const formatMoney = (
-  amount,
-  currency = 'INR',
-  locale = 'en-IN',
-  showPaise = false
-) => {
-  if (amount === undefined || amount === null || isNaN(Number(amount))) {
+export const formatMoney = (amount, currency = 'INR', locale = 'en-IN', showPaise = 'auto') => {
+  if (amount === undefined || amount === null || amount === '' || isNaN(Number(amount))) {
     return '₹0';
   }
-  const numericAmount = Number(amount);
-  const roundedAmount = showPaise ? numericAmount : Math.round(numericAmount);
+  const paise = Math.round(Number(amount) * 100);
+  const compact = typeof showPaise === 'object' && showPaise !== null && showPaise.compact;
+  let digits;
+  if (compact) digits = 0;
+  else if (showPaise === true) digits = 2;
+  else digits = paise % 100 === 0 ? 0 : 2;
+  const value = compact ? Math.round(paise / 100) : paise / 100;
 
   try {
     return new Intl.NumberFormat(locale, {
       style: 'currency',
       currency: currency || 'INR',
-      maximumFractionDigits: showPaise ? 2 : 0,
-      minimumFractionDigits: showPaise ? 2 : 0,
-    }).format(roundedAmount);
-  } catch (error) {
-    // Fallback if locale/currency fails
-    return `${currency === 'INR' ? '₹' : currency + ' '}${roundedAmount.toLocaleString(locale)}`;
+      maximumFractionDigits: digits,
+      minimumFractionDigits: digits,
+    }).format(value);
+  } catch {
+    return `${currency === 'INR' ? '₹' : currency + ' '}${value.toLocaleString(locale, {
+      maximumFractionDigits: digits,
+      minimumFractionDigits: digits,
+    })}`;
   }
 };
 
@@ -185,30 +138,6 @@ export const formatAddedOnDate = (dateInput) => {
   hours = hours % 12 || 12;
 
   return `${day} ${month} ${year}, ${hours}:${minutes} ${ampm}`;
-};
-
-/**
- * Normalizes category names to match CATEGORY_COLORS keys
- */
-export const getCategoryColor = (categoryName) => {
-  if (!categoryName) return CATEGORY_COLORS.other;
-  const normalized = String(categoryName)
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
-
-  if (normalized.includes('grocery') || normalized.includes('groceries')) return CATEGORY_COLORS.groceries;
-  if (normalized.includes('food') || normalized.includes('dining') || normalized.includes('restaurant')) return CATEGORY_COLORS.foodDining;
-  if (normalized.includes('transport') || normalized.includes('cab') || normalized.includes('fuel')) return CATEGORY_COLORS.transport;
-  if (normalized.includes('utilit') || normalized.includes('bill') || normalized.includes('electricity')) return CATEGORY_COLORS.utilities;
-  if (normalized.includes('health') || normalized.includes('medical') || normalized.includes('pharma')) return CATEGORY_COLORS.health;
-  if (normalized.includes('entertain') || normalized.includes('movie') || normalized.includes('fun')) return CATEGORY_COLORS.entertainment;
-  if (normalized.includes('shop') || normalized.includes('cloth')) return CATEGORY_COLORS.shopping;
-  if (normalized.includes('edu') || normalized.includes('course') || normalized.includes('book')) return CATEGORY_COLORS.education;
-  if (normalized.includes('rent') || normalized.includes('home') || normalized.includes('stay')) return CATEGORY_COLORS.rent;
-  if (normalized.includes('lent') || normalized.includes('lend') || normalized.includes('friend')) return CATEGORY_COLORS.lentMoney;
-  if (normalized.includes('borrow') || normalized.includes('loan')) return CATEGORY_COLORS.borrowedMoney;
-
-  return CATEGORY_COLORS.other;
 };
 
 /**

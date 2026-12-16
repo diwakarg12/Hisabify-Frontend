@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useRef, useCallback } from 'react';
 import Button from '../Primitives/Button';
+import Modal from './Modal';
 import { FaExclamationTriangle, FaTrashAlt, FaQuestionCircle } from 'react-icons/fa';
 
 const ConfirmDialogContext = createContext(null);
@@ -63,15 +64,12 @@ export const ConfirmDialogProvider = ({ children }) => {
     <ConfirmDialogContext.Provider value={{ confirm }}>
       {children}
       {isOpen && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fadeIn"
-          role="dialog"
-          aria-modal="true"
-          onClick={handleCancel}
-        >
+        // Above any open modal (#11): a confirm can be asked from inside one.
+        <Modal open onClose={handleCancel} panel={false} labelledBy="confirm-title" zIndex={60}>
           <div
-            className="w-full max-w-sm sm:max-w-md bg-[var(--surface-1)] border border-[var(--border)] rounded-2xl shadow-[var(--shadow-floating)] p-5 sm:p-6 space-y-5 transition-all transform animate-scaleUp"
-            onClick={(e) => e.stopPropagation()}
+            role="alertdialog"
+            aria-describedby="confirm-message"
+            className="w-full max-w-sm sm:max-w-md bg-[var(--surface-1)] border border-[var(--border)] rounded-2xl shadow-[var(--shadow-floating)] p-5 sm:p-6 space-y-5 animate-scaleUp"
           >
             <div className="flex items-start gap-4">
               <div
@@ -93,10 +91,10 @@ export const ConfirmDialogProvider = ({ children }) => {
               </div>
 
               <div className="min-w-0 flex-1">
-                <h3 className="text-base sm:text-lg font-extrabold text-[var(--text-primary)] leading-snug">
+                <h3 id="confirm-title" className="text-base sm:text-lg font-extrabold text-[var(--text-primary)] leading-snug">
                   {options.title}
                 </h3>
-                <p className="text-xs sm:text-sm font-medium text-[var(--text-secondary)] mt-1.5 leading-relaxed">
+                <p id="confirm-message" className="text-xs sm:text-sm font-medium text-[var(--text-secondary)] mt-1.5 leading-relaxed">
                   {options.message}
                 </p>
               </div>
@@ -121,7 +119,7 @@ export const ConfirmDialogProvider = ({ children }) => {
               </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </ConfirmDialogContext.Provider>
   );

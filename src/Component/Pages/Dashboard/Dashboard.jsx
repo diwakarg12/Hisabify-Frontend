@@ -3,7 +3,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { getAllGroup } from '../../../redux/groupSlice';
 import { getExpenses, deleteExpense, selectExpenseList } from '../../../redux/expenseSlice';
-import { formatMoney, CATEGORY_COLORS, formatRelativeDate } from '../../../helpers/formatters';
+import { formatMoney, formatRelativeDate } from '../../../helpers/formatters';
+import { categoryInfo } from '../../../helpers/categories';
 import { calculatePersonalMonthSpend } from '../../../helpers/balanceCalculator';
 import { isLegacyLendBorrow, summarizeContacts } from '../../../helpers/lendBorrow';
 import { fetchLendBorrow } from '../../../redux/lendBorrowSlice';
@@ -112,9 +113,11 @@ export const Dashboard = () => {
 
       const d = new Date(exp.date);
       if (d.getMonth() === selectedMonth && d.getFullYear() === selectedYear) {
-        const cat = exp.category || 'other';
+        // One bucket per category, however it was stored ("foodDining", "Food & Dining", …).
+        const cat = categoryInfo(exp.category).key;
         const amt = Number(exp.amount || 0);
-        categoryTotals[cat] = (categoryTotals[cat] || 0) + amt;
+        if (!categoryTotals[cat]) categoryTotals[cat] = { info: categoryInfo(exp.category), amount: 0 };
+        categoryTotals[cat].amount += amt;
         totalPersonalAmount += amt;
       }
     });
@@ -122,8 +125,9 @@ export const Dashboard = () => {
     if (totalPersonalAmount === 0) return [];
 
     const sorted = Object.entries(categoryTotals)
-      .map(([category, amount]) => ({
+      .map(([category, { info, amount }]) => ({
         category,
+        info,
         amount,
         percentage: Math.round((amount / totalPersonalAmount) * 100),
       }))
@@ -472,8 +476,8 @@ export const Dashboard = () => {
                     {top3Categories.map((item) => (
                       <div key={item.category} className="space-y-1">
                         <div className="flex justify-between items-center text-xs">
-                          <span className="font-semibold text-[var(--text-primary)] capitalize">
-                            {item.category}
+                          <span className="font-semibold text-[var(--text-primary)]">
+                            {item.info.label}
                           </span>
                           <span className="font-medium text-[var(--text-secondary)] tabular-nums">
                             {formatMoney(item.amount)} ({item.percentage}%)
@@ -485,7 +489,7 @@ export const Dashboard = () => {
                             className="h-full rounded-full transition-all duration-300"
                             style={{
                               width: `${Math.max(item.percentage, 5)}%`,
-                              backgroundColor: CATEGORY_COLORS[item.category] || CATEGORY_COLORS.other,
+                              backgroundColor: item.info.color,
                             }}
                           />
                         </div>

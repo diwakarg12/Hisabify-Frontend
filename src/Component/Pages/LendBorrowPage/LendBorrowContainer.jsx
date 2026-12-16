@@ -14,6 +14,7 @@ import Input from '../../Common/Primitives/Input';
 import EmptyState from '../../Common/Primitives/EmptyState';
 import { AddLendBorrowModal } from '../../Common/Lazy/LazyModals';
 import { useConfirm } from '../../Common/Modal/ConfirmDialogContext';
+import Modal from '../../Common/Modal/Modal';
 import {
   FaSearch,
   FaPlus,
@@ -181,7 +182,7 @@ export const LendBorrowContainer = () => {
   }, [activeContact]);
 
   // Send WhatsApp Payment Reminder (exact amount, paise included).
-  const exactMoney = (amt) => formatMoney(amt, 'INR', 'en-IN', !Number.isInteger(Number(amt)));
+  const exactMoney = (amt) => formatMoney(amt);
   const handleWhatsAppRemind = () => {
     if (!activeContact) return;
     const balance = activeContact.netBalance;
@@ -602,11 +603,11 @@ export const LendBorrowContainer = () => {
 
       {/* Account Statement Drawer Modal */}
       {isStatementOpen && activeContact && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+        <Modal open onClose={() => setIsStatementOpen(false)} panel={false} labelledBy="statement-title">
           <div className="bg-[var(--surface-1)] rounded-2xl max-w-xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-[var(--border)]">
             <div className="p-4 border-b border-[var(--border)] flex items-center justify-between bg-[var(--surface-2)]/50">
               <div>
-                <h3 className="font-bold text-lg text-[var(--text-primary)]">
+                <h3 id="statement-title" className="font-bold text-lg text-[var(--text-primary)]">
                   Account Statement - {activeContact.name}
                 </h3>
                 <span className="text-xs text-[var(--text-muted)]">
@@ -615,6 +616,7 @@ export const LendBorrowContainer = () => {
               </div>
               <button
                 onClick={() => setIsStatementOpen(false)}
+                aria-label="Close statement"
                 className="p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <FaTimes />
@@ -650,7 +652,7 @@ export const LendBorrowContainer = () => {
               </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Global Add / Edit Lend & Borrow Modal */}

@@ -6,6 +6,8 @@ import { getAllGroup } from '../../../redux/groupSlice';
 import { toast } from 'react-toastify';
 import { todayIST } from '../../../helpers/formatters';
 import { parseRupeesToPaise, AMOUNT_ERROR } from '../../../helpers/money';
+import { CATEGORY_OPTIONS } from '../../../helpers/categories';
+import Modal from '../Modal/Modal';
 import {
   FaQrcode,
   FaTimes,
@@ -338,11 +340,7 @@ export const ScanAndPayModal = ({ open, onClose }) => {
   if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
-      role="dialog"
-      aria-modal="true"
-    >
+    <Modal open onClose={handleCloseModal} panel={false} labelledBy="scan-pay-title" closeOnBackdrop={false}>
       <div className="w-full max-w-md bg-[var(--surface-1)] border border-[var(--border)] rounded-2xl shadow-[var(--shadow-floating)] overflow-hidden flex flex-col max-h-[90vh]">
         {/* Modal Header */}
         <div className="px-5 py-4 bg-gradient-to-r from-[var(--brand)] to-[var(--brand-hover)] text-white flex items-center justify-between shrink-0">
@@ -369,7 +367,7 @@ export const ScanAndPayModal = ({ open, onClose }) => {
               </div>
             )}
             <div>
-              <h3 className="text-base font-bold leading-tight">
+              <h3 id="scan-pay-title" className="text-base font-bold leading-tight">
                 {step === 'scan'
                   ? 'Scan & Pay via UPI'
                   : step === 'confirm'
@@ -536,15 +534,11 @@ export const ScanAndPayModal = ({ open, onClose }) => {
                     }}
                     className="w-full px-3 py-2 bg-[var(--surface-1)] border border-[var(--border)] rounded-xl text-xs font-medium text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand)]"
                   >
-                    <option value="foodDining">Food & Dining</option>
-                    <option value="groceries">Groceries</option>
-                    <option value="transport">Transport</option>
-                    <option value="utilities">Utilities & Bills</option>
-                    <option value="shopping">Shopping</option>
-                    <option value="entertainment">Entertainment</option>
-                    <option value="health">Medical & Health</option>
-                    <option value="rent">Rent & Stay</option>
-                    <option value="other">Other</option>
+                    {CATEGORY_OPTIONS.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -658,7 +652,7 @@ export const ScanAndPayModal = ({ open, onClose }) => {
           </div>
         )}
       </div>
-    </div>
+    </Modal>
   );
 };
 

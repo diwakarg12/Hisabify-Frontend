@@ -22,7 +22,7 @@ function App() {
   return (
     <GlobalLoaderProvider>
       <ConfirmDialogProvider>
-        <div className="flex flex-col bg-gray-300">
+        <div className="flex flex-col bg-[var(--bg-page)]">
           <AppInitializer>
             <RoutesConfig />
             <PWAInstallPrompt />

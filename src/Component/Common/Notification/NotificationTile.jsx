@@ -1,5 +1,5 @@
 import React from 'react';
-import { Avatar } from '@mui/material';
+import Avatar from '../Primitives/Avatar';
 import { FaExchangeAlt } from 'react-icons/fa';
 
 const formatTimeAgo = (dateString) => {
@@ -43,11 +43,11 @@ const NotificationTile = ({
   const displayTime = createdAt ? formatTimeAgo(createdAt) : time || 'recently';
 
   const getBadgeColor = () => {
-    if (actionText === 'ADDED') return 'bg-emerald-100 text-emerald-700 border-emerald-200';
-    if (actionText === 'UPDATED') return 'bg-blue-100 text-blue-700 border-blue-200';
-    if (actionText === 'DELETED') return 'bg-red-100 text-red-700 border-red-200';
+    if (actionText === 'ADDED') return 'bg-[var(--positive-bg)] text-[var(--positive)] border-[var(--positive)]/30';
+    if (actionText === 'UPDATED') return 'bg-blue-500/10 text-blue-600 dark:text-blue-300 border-blue-500/30';
+    if (actionText === 'DELETED') return 'bg-[var(--negative-bg)] text-[var(--negative)] border-[var(--negative)]/30';
     if (actionText === 'SETTLED') return 'bg-[var(--positive-bg)] text-[var(--positive)] border-[var(--positive)]/30';
-    return 'bg-gray-100 text-gray-700 border-gray-200';
+    return 'bg-[var(--surface-2)] text-[var(--text-secondary)] border-[var(--border)]';
   };
 
   return (
@@ -58,12 +58,7 @@ const NotificationTile = ({
           : 'bg-[var(--surface-1)] border-[var(--border)]'
       }`}
     >
-      <Avatar
-        src={sender?.profile}
-        sx={{ width: 34, height: 34, bgcolor: '#1F7A6C', fontSize: 13, fontWeight: 700 }}
-      >
-        {senderName.charAt(0)}
-      </Avatar>
+      <Avatar src={sender?.profile} name={senderName} size="sm" />
 
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between gap-1 mb-0.5">

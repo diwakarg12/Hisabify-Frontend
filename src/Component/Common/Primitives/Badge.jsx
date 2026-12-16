@@ -1,5 +1,5 @@
 import React from 'react';
-import { getCategoryColor, isCustomCategory } from '../../../helpers/formatters';
+import { categoryInfo } from '../../../helpers/categories';
 
 /**
  * HisabiFY Badge Primitive
@@ -15,9 +15,8 @@ export const Badge = ({
   size = 'md', // 'sm' | 'md'
 }) => {
   if (variant === 'category') {
-    const cat = categoryName || children;
-    const isCustom = isCustomCategory(cat);
-    const bgColor = isCustom ? '#0D9488' : getCategoryColor(cat);
+    const info = categoryInfo(categoryName ?? children);
+    const bgColor = info.color;
     return (
       <span
         style={{ backgroundColor: `${bgColor}20`, color: bgColor, borderColor: `${bgColor}40` }}
@@ -27,7 +26,7 @@ export const Badge = ({
         `}
       >
         <span className="w-1.5 h-1.5 rounded-full mr-1.5" style={{ backgroundColor: bgColor }} />
-        {isCustom ? `🏷️ ${cat} (Custom)` : cat}
+        {info.custom ? `🏷️ ${info.display} (Custom)` : info.display}
       </span>
     );
   }

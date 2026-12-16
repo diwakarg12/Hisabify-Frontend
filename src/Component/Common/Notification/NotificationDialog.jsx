@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import NotificationTile from './NotificationTile';
+import Modal from '../Modal/Modal';
 import { FaTimes, FaBell, FaCheckDouble } from 'react-icons/fa';
 import { api } from '../../../api/client';
 
@@ -43,21 +44,19 @@ export const NotificationDialog = ({ open, onClose, onUnreadChange }) => {
   if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center sm:justify-end p-4 pt-16 sm:pr-12 bg-black/50 backdrop-blur-xs animate-fadeIn"
-      role="dialog"
-      aria-modal="true"
-      onClick={onClose}
+    <Modal
+      open
+      onClose={onClose}
+      panel={false}
+      labelledBy="notifications-title"
+      backdropClassName="items-start justify-center sm:justify-end p-4 pt-16 sm:pr-12"
     >
-      <div
-        className="w-full max-w-sm bg-[var(--surface-1)] border border-[var(--border)] rounded-2xl shadow-[var(--shadow-floating)] overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="w-full max-w-sm bg-[var(--surface-1)] border border-[var(--border)] rounded-2xl shadow-[var(--shadow-floating)] overflow-hidden">
         {/* Header */}
         <div className="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between bg-[var(--surface-2)]">
           <div className="flex items-center gap-2">
             <FaBell className="w-4 h-4 text-[var(--brand)]" />
-            <h3 className="text-sm font-bold text-[var(--text-primary)]">Notifications</h3>
+            <h3 id="notifications-title" className="text-sm font-bold text-[var(--text-primary)]">Notifications</h3>
             {unreadCount > 0 && (
               <span className="bg-[var(--brand)] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full">
                 {unreadCount} new
@@ -104,7 +103,7 @@ export const NotificationDialog = ({ open, onClose, onUnreadChange }) => {
           )}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 };
 

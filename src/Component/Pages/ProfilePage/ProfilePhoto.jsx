@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Avatar, Box, CircularProgress, IconButton, Tooltip } from "@mui/material";
-import CameraAltIcon from "@mui/icons-material/CameraAlt";
+import { FaCamera, FaUser } from "react-icons/fa";
 import { toast } from "react-toastify";
 import { uploadImage } from "../../../api/upload";
 import { cldThumb } from "../../../helpers/cloudinaryUrl";
@@ -54,67 +53,45 @@ const ProfilePhoto = ({ profile, setUserData, editable, onUploadingChange }) => 
   const shown = preview || cldThumb(profile, 256);
 
   return (
-    <Box
-      sx={{
-        position: "relative",
-        width: { xs: 90, sm: 110 },
-        height: { xs: 90, sm: 110 },
-        mx: "auto",
-      }}
-    >
-      <Avatar
-        src={shown}
-        alt="Profile"
+    <div className="relative w-[90px] h-[90px] sm:w-[110px] sm:h-[110px] mx-auto">
+      <button
+        type="button"
         onClick={handleAvatarClick}
-        sx={{
-          width: "100%",
-          height: "100%",
-          cursor: editable ? "pointer" : "default",
-          border: "3px solid var(--brand)",
-          boxShadow: "var(--shadow-3d)",
-          transition: "transform 0.2s ease-in-out",
-          "&:hover": {
-            transform: editable ? "scale(1.03)" : "none",
-          },
-        }}
-      />
+        disabled={!editable || uploading}
+        aria-label={editable ? "Change profile photo" : "Profile photo"}
+        className={`w-full h-full rounded-full overflow-hidden border-[3px] border-[var(--brand)] shadow-[var(--shadow-3d)] bg-[var(--surface-2)] flex items-center justify-center transition-transform duration-200 disabled:cursor-default ${
+          editable && !uploading ? "cursor-pointer hover:scale-[1.03]" : ""
+        }`}
+      >
+        {shown ? (
+          <img src={shown} alt="Profile" className="w-full h-full object-cover" />
+        ) : (
+          <FaUser className="w-1/2 h-1/2 text-[var(--text-muted)]" aria-hidden="true" />
+        )}
+      </button>
 
       {uploading && (
-        <Box
-          sx={{
-            position: "absolute",
-            inset: 0,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            borderRadius: "50%",
-            bgcolor: "rgba(0,0,0,0.35)",
-          }}
+        <div
+          className="absolute inset-0 rounded-full bg-black/35 flex items-center justify-center"
+          role="status"
           aria-label="Uploading photo"
         >
-          <CircularProgress size={28} sx={{ color: "#FFFFFF" }} />
-        </Box>
+          <span className="w-7 h-7 rounded-full border-[3px] border-white/40 border-t-white animate-spin" />
+        </div>
       )}
 
-      {/* Camera Overlay Icon - Enabled only when in Edit mode */}
+      {/* Camera button: only in edit mode */}
       {editable && (
-        <Tooltip title="Change profile photo">
-          <IconButton
-            onClick={handleAvatarClick}
-            size="small"
-            sx={{
-              position: "absolute",
-              bottom: 2,
-              right: 2,
-              bgcolor: "var(--brand)",
-              color: "#FFFFFF",
-              boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
-              "&:hover": { bgcolor: "var(--brand-hover)" },
-            }}
-          >
-            <CameraAltIcon style={{ fontSize: 18 }} />
-          </IconButton>
-        </Tooltip>
+        <button
+          type="button"
+          onClick={handleAvatarClick}
+          disabled={uploading}
+          title="Change profile photo"
+          aria-label="Change profile photo"
+          className="absolute bottom-0.5 right-0.5 w-8 h-8 rounded-full bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-white shadow-md flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[var(--brand)] disabled:opacity-60"
+        >
+          <FaCamera className="w-3.5 h-3.5" />
+        </button>
       )}
 
       <input
@@ -124,7 +101,7 @@ const ProfilePhoto = ({ profile, setUserData, editable, onUploadingChange }) => 
         ref={fileInputRef}
         onChange={handleFileChange}
       />
-    </Box>
+    </div>
   );
 };
 

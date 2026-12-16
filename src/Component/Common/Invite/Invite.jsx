@@ -1,39 +1,22 @@
-//#region imports
-import {
-  Avatar,
-  Box,
-  Button,
-  Chip,
-  CircularProgress,
-  Fade,
-  IconButton,
-  InputAdornment,
-  Modal,
-  Paper,
-  Tab,
-  Tabs,
-  TextField,
-  Tooltip,
-  Typography,
-} from "@mui/material";
-import SearchIcon from "@mui/icons-material/Search";
-import CloseIcon from "@mui/icons-material/Close";
-import PersonAddIcon from "@mui/icons-material/PersonAdd";
-import CheckIcon from "@mui/icons-material/Check";
-import GroupAddIcon from "@mui/icons-material/GroupAdd";
-import SendIcon from "@mui/icons-material/Send";
-import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
-import SmartToyIcon from "@mui/icons-material/SmartToy";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import React, { useState, useEffect } from "react";
-import Members from "./Members";
 import { useDispatch, useSelector } from "react-redux";
+import { toast } from "react-toastify";
+import { FaSearch, FaUserPlus, FaCheck, FaTimes, FaPaperPlane, FaInfoCircle, FaUser, FaUserSecret } from "react-icons/fa";
+import Members from "./Members";
 import { getSentRequests, sendInvitation, reviewReceivedRequest, selectSentForGroup } from "../../../redux/requestSlice";
 import { searchUser, removeUser, addDummyUser, removeDummyUser } from "../../../redux/groupSlice";
-import FullScreenLoader from "../Loader/FullScreenLoader";
-import { toast } from "react-toastify";
-//#endregion
+import Modal from "../Modal/Modal";
+import Button from "../Primitives/Button";
+import Input from "../Primitives/Input";
+import Avatar from "../Primitives/Avatar";
+import Tabs from "../Primitives/Tabs";
+import { tabId, tabPanelId } from "../Primitives/tabIds";
+
+// Manage members (#11, Tailwind). The logic is unchanged from #8: the live group
+// comes from Redux, failed invitations stay queued, and the slices handle errors
+// (e.g. 409 when removing someone whose balance isn't settled).
+
+const fullName = (u) => [u?.firstName, u?.lastName].filter(Boolean).join(" ") || u?.email || "User";
 
 const Invite = ({ openInvite, handleClose, groupId }) => {
   //#region Component states
@@ -60,7 +43,7 @@ const Invite = ({ openInvite, handleClose, groupId }) => {
 
   // UI Modes and Tabs
   const [memberTab, setMemberTab] = useState("members"); // "members" | "pending" | "dummy"
-  const [mode, setMode] = useState("invite"); // "invite" | "dummy"
+  const [mode, setMode] = useState("invite"); // "invite" | "dummy" (guest)
   const [loading, setLoading] = useState(false);
   //#endregion
 
@@ -222,556 +205,223 @@ const Invite = ({ openInvite, handleClose, groupId }) => {
     }
   };
 
-  //#region Tab Data Helper
-  const getTabData = () => {
-    if (memberTab === "members") return { data: group?.members || [], isDummy: false };
-    if (memberTab === "pending")
-      return { data: pendingInvitation, isDummy: false };
-    if (memberTab === "dummy") return { data: dummyMembers, isDummy: true };
-    return { data: [], isDummy: false };
-  };
-
-  const { data: formateData, isDummy } = getTabData();
-  //#endregion
-
   if (!group) return null;
+
+  const tabs = [
+    { value: "members", label: "Members", count: group?.members?.length || 0 },
+    { value: "pending", label: "Requests", count: pendingInvitation.length },
+    { value: "dummy", label: "Guests", count: dummyMembers.length },
+  ];
+  const listKind = memberTab === "members" ? "member" : memberTab === "pending" ? "pending" : "guest";
+  const list =
+    memberTab === "members" ? group?.members || [] : memberTab === "pending" ? pendingInvitation : dummyMembers;
+  const emptyText = {
+    members: "No members yet.",
+    pending: "No pending invitations.",
+    dummy: "No guests yet. Add someone without an account to split with them.",
+  }[memberTab];
+
+  const modeBtn = (value, Icon, label) => (
+    <button
+      type="button"
+      aria-pressed={mode === value}
+      onClick={() => setMode(value)}
+      className={`flex-1 h-10 rounded-lg border text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] ${
+        mode === value
+          ? "bg-[var(--brand)] border-[var(--brand)] text-white"
+          : "bg-[var(--surface-1)] border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--surface-2)]"
+      }`}
+    >
+      <Icon className="w-3.5 h-3.5" />
+      {label}
+    </button>
+  );
+
   return (
     <Modal
-      open={openInvite}
+      open={Boolean(openInvite)}
       onClose={handleClose}
-      closeAfterTransition
-      sx={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        backdropFilter: "blur(6px)",
-        backgroundColor: "rgba(15, 23, 42, 0.65)",
-      }}
+      title="Manage members"
+      description={group?.groupName}
+      size="full"
     >
-      <Fade in={openInvite}>
-        <Paper
-          elevation={24}
-          sx={{
-            width: { xs: "92vw", sm: "80vw", md: "620px" },
-            maxHeight: "88vh",
-            borderRadius: "20px",
-            overflow: "hidden",
-            display: "flex",
-            flexDirection: "column",
-            backgroundColor: "#FFFFFF",
-            boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)",
-            border: "1px solid rgba(226, 232, 240, 0.8)",
-          }}
-        >
-          {loading && <FullScreenLoader />}
+      <div className="space-y-4" aria-busy={loading}>
+        {!isGroupOwner ? (
+          <div className="flex items-start gap-3 p-3 rounded-xl bg-[var(--brand-light)] border border-[var(--brand)]/30">
+            <FaInfoCircle className="w-4 h-4 mt-0.5 text-[var(--brand)] shrink-0" />
+            <div>
+              <div className="text-sm font-bold text-[var(--text-primary)]">Only the owner can manage members</div>
+              <div className="text-xs text-[var(--text-secondary)]">
+                Ask the group owner to invite people or add guests.
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="flex gap-2">
+              {modeBtn("invite", FaUser, "Invite a person")}
+              {modeBtn("dummy", FaUserSecret, "Add a guest")}
+            </div>
 
-          {/* Modal Header */}
-          <Box
-            sx={{
-              background: "linear-gradient(135deg, #269685 0%, #176054 100%)",
-              color: "#FFFFFF",
-              px: 3,
-              py: 2.5,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-              <Avatar
-                sx={{
-                  bgcolor: "rgba(255, 255, 255, 0.2)",
-                  color: "#FFFFFF",
-                  width: 42,
-                  height: 42,
-                  border: "1px solid rgba(255, 255, 255, 0.3)",
-                  boxShadow: "0 4px 12px rgba(23, 96, 84, 0.4)",
-                }}
-              >
-                <GroupAddIcon />
-              </Avatar>
-              <Box>
-                <Typography variant="h6" fontWeight={700} sx={{ lineHeight: 1.2 }}>
-                  Manage Members
-                </Typography>
-                <Typography variant="caption" sx={{ opacity: 0.75 }}>
-                  {group?.groupName || "Group Members & Invitations"}
-                </Typography>
-              </Box>
-            </Box>
-
-            <IconButton
-              onClick={handleClose}
-              sx={{
-                color: "rgba(255, 255, 255, 0.7)",
-                "&:hover": { color: "#FFFFFF", bgcolor: "rgba(255, 255, 255, 0.1)" },
-              }}
-            >
-              <CloseIcon />
-            </IconButton>
-          </Box>
-
-          {/* Modal Content */}
-          <Box
-            sx={{
-              p: 3,
-              overflowY: "auto",
-              display: "flex",
-              flexDirection: "column",
-              gap: 2.5,
-              "&::-webkit-scrollbar": { width: "6px" },
-              "&::-webkit-scrollbar-thumb": {
-                backgroundColor: "#CBD5E1",
-                borderRadius: "3px",
-              },
-            }}
-          >
-            {/* Owner vs Non-Owner Action Section */}
-            {!isGroupOwner ? (
-              <Box
-                sx={{
-                  p: 2,
-                  borderRadius: "12px",
-                  bgcolor: "#E6F4F1",
-                  border: "1px solid #B2E2D9",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 1.5,
-                }}
-              >
-                <InfoOutlinedIcon sx={{ color: "#1F7A6C", fontSize: 24 }} />
-                <Box>
-                  <Typography variant="body2" fontWeight={700} color="#176054">
-                    Restricted Management
-                  </Typography>
-                  <Typography variant="caption" color="#1F7A6C" display="block">
-                    Only the group owner can search, invite, or add new members/dummy users.
-                  </Typography>
-                </Box>
-              </Box>
-            ) : (
-              <>
-                {/* Mode Switcher Buttons */}
-                <Box
-                  sx={{
-                    display: "flex",
-                    bgcolor: "#F1F5F9",
-                    p: 0.5,
-                    borderRadius: "12px",
-                    gap: 0.5,
-                  }}
-                >
+            {mode === "invite" && (
+              <div className="space-y-2">
+                <div className="flex gap-2">
+                  <div className="flex-1">
+                    <Input
+                      aria-label="Search by name or email"
+                      value={searchQuery}
+                      onChange={(e) => {
+                        setSearchQuery(e.target.value);
+                        if (hasSearched) setHasSearched(false);
+                      }}
+                      onKeyDown={handleKeyDownSearch}
+                      leftIcon={FaSearch}
+                      placeholder="Search by name or email"
+                    />
+                  </div>
                   <Button
-                    fullWidth
-                    size="small"
-                    startIcon={<PersonOutlineIcon />}
-                    onClick={() => setMode("invite")}
-                    sx={{
-                      borderRadius: "9px",
-                      py: 0.8,
-                      textTransform: "none",
-                      fontWeight: 600,
-                      fontSize: "0.85rem",
-                      ...(mode === "invite"
-                        ? {
-                            bgcolor: "#FFFFFF",
-                            color: "#1F7A6C",
-                            boxShadow: "0 2px 6px rgba(0,0,0,0.08)",
-                          }
-                        : { color: "#64748B", "&:hover": { color: "#1E293B" } }),
-                    }}
+                    onClick={handleUserSearch}
+                    isLoading={isSearching}
+                    disabled={isSearching || !searchQuery.trim()}
                   >
-                    Invite Real User
+                    Search
                   </Button>
-                  <Button
-                    fullWidth
-                    size="small"
-                    startIcon={<SmartToyIcon />}
-                    onClick={() => setMode("dummy")}
-                    sx={{
-                      borderRadius: "9px",
-                      py: 0.8,
-                      textTransform: "none",
-                      fontWeight: 600,
-                      fontSize: "0.85rem",
-                      ...(mode === "dummy"
-                        ? {
-                            bgcolor: "#FFFFFF",
-                            color: "#1F7A6C",
-                            boxShadow: "0 2px 6px rgba(0,0,0,0.08)",
-                          }
-                        : { color: "#64748B", "&:hover": { color: "#1E293B" } }),
-                    }}
-                  >
-                    Add Dummy User
-                  </Button>
-                </Box>
+                </div>
 
-                {/* Invite Real User Form */}
-                {mode === "invite" && (
-                  <Box>
-                    <Typography variant="subtitle2" fontWeight={600} color="text.primary" sx={{ mb: 0.8 }}>
-                      Search Players by Name or Email
-                    </Typography>
-                    <Box sx={{ display: "flex", gap: 1 }}>
-                      <TextField
-                        placeholder="Search by name or email (e.g. harsh, har, rkyharsu...)"
-                        size="small"
-                        variant="outlined"
-                        fullWidth
-                        value={searchQuery}
-                        onChange={(e) => {
-                          setSearchQuery(e.target.value);
-                          if (hasSearched) setHasSearched(false);
-                        }}
-                        onKeyDown={handleKeyDownSearch}
-                        InputProps={{
-                          startAdornment: (
-                            <InputAdornment position="start">
-                              <SearchIcon sx={{ color: "#94A3B8" }} />
-                            </InputAdornment>
-                          ),
-                        }}
-                        sx={{
-                          "& .MuiOutlinedInput-root": {
-                            borderRadius: "10px",
-                            "&:hover fieldset": { borderColor: "#1F7A6C" },
-                            "&.Mui-focused fieldset": { borderColor: "#1F7A6C" },
-                          },
-                        }}
-                      />
-                      <Button
-                        variant="contained"
-                        disabled={isSearching || !searchQuery.trim()}
-                        onClick={handleUserSearch}
-                        sx={{
-                          bgcolor: "#1F7A6C",
-                          color: "#FFFFFF",
-                          borderRadius: "10px",
-                          px: 2.5,
-                          textTransform: "none",
-                          fontWeight: 600,
-                          boxShadow: "0 4px 10px rgba(31, 122, 108, 0.3)",
-                          "&:hover": { bgcolor: "#176054" },
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {isSearching ? <CircularProgress size={20} color="inherit" /> : "Search"}
-                      </Button>
-                    </Box>
-
-                    {/* Search Results Dropdown */}
-                    {hasSearched && (
-                      <Paper
-                        variant="outlined"
-                        sx={{
-                          mt: 1,
-                          p: 1.5,
-                          borderRadius: "12px",
-                          bgcolor: "#F8FAFC",
-                          maxHeight: "180px",
-                          overflowY: "auto",
-                          borderColor: "#E2E8F0",
-                        }}
-                      >
-                        {searchResults.length === 0 ? (
-                          <Typography variant="body2" color="text.secondary" textAlign="center" sx={{ py: 1 }}>
-                            No users found matching "{searchQuery}"
-                          </Typography>
-                        ) : (
-                          <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                            <Typography variant="caption" fontWeight={600} color="text.secondary">
-                              Matching Users ({searchResults.length}):
-                            </Typography>
-                            {searchResults.map((foundUser) => {
-                              const isAlreadyMember = group?.members?.some((m) => m._id === foundUser._id);
-                              const isAlreadyInvited = pendingInvitation.some((p) => p._id === foundUser._id);
-                              const isQueued = usersToInvite.some((u) => u._id === foundUser._id);
-
-                              return (
-                                <Box
-                                  key={foundUser._id}
-                                  sx={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    justifyContent: "space-between",
-                                    p: 1,
-                                    borderRadius: "8px",
-                                    bgcolor: "#FFFFFF",
-                                    border: "1px solid #F1F5F9",
-                                    boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
-                                  }}
-                                >
-                                  <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-                                    <Avatar
-                                      src={foundUser.profile}
-                                      sx={{ width: 34, height: 34, bgcolor: "#1F7A6C", fontSize: 14 }}
-                                    >
-                                      {foundUser.firstName?.charAt(0)}
-                                    </Avatar>
-                                    <Box>
-                                      <Typography variant="body2" fontWeight={600} color="text.primary" sx={{ lineHeight: 1.2 }}>
-                                        {foundUser.firstName} {foundUser.lastName}
-                                      </Typography>
-                                      <Typography variant="caption" color="text.secondary">
-                                        {foundUser.email}
-                                      </Typography>
-                                    </Box>
-                                  </Box>
-
-                                  {isAlreadyMember ? (
-                                    <Chip label="Member" size="small" variant="outlined" sx={{ borderRadius: "6px" }} />
-                                  ) : isAlreadyInvited ? (
-                                    <Chip label="Invited" size="small" color="warning" variant="outlined" sx={{ borderRadius: "6px" }} />
-                                  ) : (
-                                    <Button
-                                      size="small"
-                                      variant={isQueued ? "outlined" : "contained"}
-                                      disabled={isQueued}
-                                      onClick={() => handleAddUserToQueue(foundUser)}
-                                      startIcon={isQueued ? <CheckIcon /> : <PersonAddIcon />}
-                                      sx={{
-                                        borderRadius: "8px",
-                                        textTransform: "none",
-                                        fontSize: "0.75rem",
-                                        py: 0.4,
-                                        px: 1.5,
-                                        ...(isQueued
-                                          ? { borderColor: "#10B981", color: "#10B981" }
-                                          : { bgcolor: "#1F7A6C", color: "#FFF", "&:hover": { bgcolor: "#176054" } }),
-                                      }}
-                                    >
-                                      {isQueued ? "Queued" : "Add"}
-                                    </Button>
-                                  )}
-                                </Box>
-                              );
-                            })}
-                          </Box>
-                        )}
-                      </Paper>
+                {hasSearched && !isSearching && (
+                  <div className="rounded-xl border border-[var(--border)] p-2 space-y-1">
+                    {searchResults.length === 0 ? (
+                      <p className="text-sm text-[var(--text-secondary)] text-center py-2">
+                        No one found for &ldquo;{searchQuery}&rdquo;
+                      </p>
+                    ) : (
+                      searchResults.map((found) => {
+                        const isMember = group?.members?.some((m) => m._id === found._id);
+                        const isInvited = pendingInvitation.some((p) => p._id === found._id);
+                        const isQueued = usersToInvite.some((u) => u._id === found._id);
+                        return (
+                          <div key={found._id} className="flex items-center gap-3 p-1.5 rounded-lg hover:bg-[var(--surface-2)]">
+                            <Avatar src={found.profile} name={fullName(found)} size="sm" />
+                            <div className="min-w-0 flex-1">
+                              <div className="text-sm font-semibold text-[var(--text-primary)] truncate">{fullName(found)}</div>
+                              <div className="text-xs text-[var(--text-secondary)] truncate">{found.email}</div>
+                            </div>
+                            {isMember ? (
+                              <span className="text-xs font-semibold text-[var(--text-secondary)] px-2">Member</span>
+                            ) : isInvited ? (
+                              <span className="text-xs font-semibold text-[var(--warning)] px-2">Invited</span>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant={isQueued ? "secondary" : "primary"}
+                                icon={isQueued ? FaCheck : FaUserPlus}
+                                disabled={isQueued}
+                                onClick={() => handleAddUserToQueue(found)}
+                              >
+                                {isQueued ? "Added" : "Add"}
+                              </Button>
+                            )}
+                          </div>
+                        );
+                      })
                     )}
+                  </div>
+                )}
 
-                    {/* Queued Users to Invite */}
-                    {usersToInvite.length > 0 && (
-                      <Box sx={{ mt: 1.5, p: 1.5, bgcolor: "#E6F4F1", borderRadius: "12px", border: "1px solid #B2E2D9" }}>
-                        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1 }}>
-                          <Typography variant="caption" fontWeight={700} color="#176054">
-                            To Invite ({usersToInvite.length} Selected):
-                          </Typography>
-                          <Button
-                            size="small"
-                            variant="contained"
-                            onClick={handleSendAllInvitations}
-                            startIcon={<SendIcon style={{ fontSize: 14 }} />}
-                            sx={{
-                              bgcolor: "#1F7A6C",
-                              color: "#FFF",
-                              borderRadius: "8px",
-                              textTransform: "none",
-                              fontSize: "0.75rem",
-                              fontWeight: 700,
-                              "&:hover": { bgcolor: "#176054" },
-                            }}
+                {usersToInvite.length > 0 && (
+                  <div className="p-3 rounded-xl bg-[var(--brand-light)] border border-[var(--brand)]/30 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[var(--text-primary)]">
+                        To invite ({usersToInvite.length})
+                      </span>
+                      <Button size="sm" icon={FaPaperPlane} onClick={handleSendAllInvitations} isLoading={loading}>
+                        Send invites
+                      </Button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {usersToInvite.map((u) => (
+                        <span
+                          key={u._id}
+                          className="inline-flex items-center gap-1.5 h-8 pl-1 pr-1 rounded-full bg-[var(--surface-1)] border border-[var(--border)] text-xs font-semibold text-[var(--text-primary)]"
+                        >
+                          <Avatar src={u.profile} name={fullName(u)} size="xs" />
+                          {fullName(u)}
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveUserFromQueue(u._id)}
+                            aria-label={`Don't invite ${fullName(u)}`}
+                            className="w-6 h-6 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--negative)]"
                           >
-                            Send Invites
-                          </Button>
-                        </Box>
-                        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.8 }}>
-                          {usersToInvite.map((user) => (
-                            <Chip
-                              key={user._id}
-                              avatar={
-                                <Avatar src={user.profile} sx={{ bgcolor: "#1F7A6C" }}>
-                                  {user.firstName?.charAt(0)}
-                                </Avatar>
-                              }
-                              label={`${user.firstName} ${user.lastName || ""}`}
-                              onDelete={() => handleRemoveUserFromQueue(user._id)}
-                              sx={{
-                                borderRadius: "10px",
-                                bgcolor: "#FFFFFF",
-                                color: "#176054",
-                                fontWeight: 600,
-                                border: "1px solid #B2E2D9",
-                                "& .MuiChip-deleteIcon": {
-                                  color: "#1F7A6C",
-                                  "&:hover": { color: "#176054" },
-                                },
-                              }}
-                            />
-                          ))}
-                        </Box>
-                      </Box>
-                    )}
-                  </Box>
+                            <FaTimes className="w-3 h-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
                 )}
-
-                {/* Add Dummy User Form */}
-                {mode === "dummy" && (
-                  <Box>
-                    <Typography variant="subtitle2" fontWeight={600} color="text.primary" sx={{ mb: 0.8 }}>
-                      Add a Dummy Member (For record-keeping without email account)
-                    </Typography>
-                    <Box sx={{ display: "flex", gap: 1 }}>
-                      <TextField
-                        placeholder="Enter dummy user name (e.g. Cash Expense, Driver, Guest)"
-                        size="small"
-                        variant="outlined"
-                        fullWidth
-                        value={dummyName}
-                        onChange={(e) => setDummyName(e.target.value)}
-                        onKeyDown={(e) => e.key === "Enter" && handleAddDummy()}
-                        sx={{
-                          "& .MuiOutlinedInput-root": {
-                            borderRadius: "10px",
-                            "&:hover fieldset": { borderColor: "#1F7A6C" },
-                            "&.Mui-focused fieldset": { borderColor: "#1F7A6C" },
-                          },
-                        }}
-                      />
-                      <Button
-                        variant="contained"
-                        disabled={!dummyName.trim()}
-                        onClick={handleAddDummy}
-                        sx={{
-                          bgcolor: "#1F7A6C",
-                          color: "#FFFFFF",
-                          borderRadius: "10px",
-                          px: 2.5,
-                          textTransform: "none",
-                          fontWeight: 600,
-                          boxShadow: "0 4px 10px rgba(31, 122, 108, 0.3)",
-                          "&:hover": { bgcolor: "#176054" },
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        Add Dummy
-                      </Button>
-                    </Box>
-                  </Box>
-                )}
-              </>
+              </div>
             )}
 
-            {/* Tabs for View List */}
-            <Box sx={{ mt: 1 }}>
-              <Box sx={{ borderBottom: 1, borderColor: "#E2E8F0" }}>
-                <Tabs
-                  value={memberTab}
-                  onChange={(e, val) => setMemberTab(val)}
-                  textColor="primary"
-                  indicatorColor="primary"
-                  sx={{
-                    minHeight: 40,
-                    "& .MuiTabs-indicator": { backgroundColor: "#1F7A6C", height: 3 },
-                    "& .MuiTab-root": {
-                      textTransform: "none",
-                      fontWeight: 600,
-                      minHeight: 40,
-                      color: "#64748B",
-                      "&.Mui-selected": { color: "#1F7A6C" },
-                    },
-                  }}
-                >
-                  <Tab label={`Members (${group?.members?.length || 0})`} value="members" />
-                  <Tab label={`Requests (${pendingInvitation.length})`} value="pending" />
-                  <Tab label={`Dummy (${dummyMembers.length})`} value="dummy" />
-                </Tabs>
-              </Box>
+            {mode === "dummy" && (
+              <form
+                className="flex gap-2 items-end"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleAddDummy();
+                }}
+              >
+                <div className="flex-1">
+                  <Input
+                    label="Guest name"
+                    helperText="For someone without a Hisabify account"
+                    value={dummyName}
+                    onChange={(e) => setDummyName(e.target.value)}
+                    maxLength={60}
+                    placeholder="e.g. Driver, Ravi"
+                  />
+                </div>
+                <Button type="submit" disabled={!dummyName.trim() || loading} className="mb-6">
+                  Add guest
+                </Button>
+              </form>
+            )}
+          </>
+        )}
 
-              {/* List Rendering */}
-              <Box sx={{ pt: 1, maxHeight: "240px", overflowY: "auto" }}>
-                {isDummy ? (
-                  dummyMembers.length === 0 ? (
-                    <Typography variant="body2" color="text.secondary" textAlign="center" sx={{ py: 3 }}>
-                      No dummy users added yet.
-                    </Typography>
-                  ) : (
-                    dummyMembers.map((dummy, index) => (
-                      <Box
-                        key={dummy._id || index}
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          py: 1.2,
-                          px: 2,
-                          my: 1,
-                          borderRadius: "12px",
-                          bgcolor: "#FFFFFF",
-                          border: "1px solid #F1F5F9",
-                        }}
-                      >
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-                          <Avatar
-                            sx={{
-                              width: 36,
-                              height: 36,
-                              bgcolor: "#E6F4F1",
-                              color: "#1F7A6C",
-                              fontWeight: 700,
-                              fontSize: 14,
-                            }}
-                          >
-                            {dummy.name?.charAt(0).toUpperCase()}
-                          </Avatar>
-                          <Box>
-                            <Typography variant="body2" fontWeight={600}>
-                              {dummy.name}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                              Dummy User (No account)
-                            </Typography>
-                          </Box>
-                        </Box>
-
-                        {/* Remove Dummy User Button (Owner Only) */}
-                        {isGroupOwner && (
-                          <Tooltip title="Remove dummy user">
-                            <IconButton
-                              size="small"
-                              onClick={() => handleRemoveDummy(dummy._id)}
-                              sx={{
-                                color: "#EF4444",
-                                bgcolor: "#FEF2F2",
-                                border: "1px solid #FCA5A5",
-                                "&:hover": { bgcolor: "#FEE2E2", color: "#DC2626" },
-                                p: 0.6,
-                              }}
-                            >
-                              <DeleteOutlineIcon style={{ fontSize: 16 }} />
-                            </IconButton>
-                          </Tooltip>
-                        )}
-                      </Box>
-                    ))
-                  )
-                ) : formateData.length === 0 ? (
-                  <Typography variant="body2" color="text.secondary" textAlign="center" sx={{ py: 3 }}>
-                    {memberTab === "members"
-                      ? "No members in group yet."
-                      : "No pending invitations sent."}
-                  </Typography>
-                ) : (
-                  formateData.map((usr, index) => (
-                    <Members
-                      key={usr._id || index}
-                      user={usr}
-                      owner={owner}
-                      index={index}
-                      memberTab={memberTab === "members"}
-                      currentUserId={currentUser?._id}
-                      onRemoveMember={handleRemoveMember}
-                      onCancelInvitation={handleCancelInvitation}
-                    />
-                  ))
-                )}
-              </Box>
-            </Box>
-          </Box>
-        </Paper>
-      </Fade>
+        <div className="space-y-2">
+          <Tabs idBase="invite" items={tabs} value={memberTab} onChange={setMemberTab} ariaLabel="Member lists" />
+          <div
+            role="tabpanel"
+            id={tabPanelId("invite", memberTab)}
+            aria-labelledby={tabId("invite", memberTab)}
+            className="max-h-72 overflow-y-auto"
+          >
+            {list.length === 0 ? (
+              <p className="text-sm text-[var(--text-secondary)] text-center py-6">{emptyText}</p>
+            ) : (
+              <ul className="space-y-2">
+                {list.map((item, index) => (
+                  <Members
+                    key={item._id || item.invitationId || index}
+                    user={item}
+                    kind={listKind}
+                    owner={owner}
+                    currentUserId={currentUser?._id}
+                    canManage={isGroupOwner && !loading}
+                    onRemove={() =>
+                      listKind === "member"
+                        ? handleRemoveMember(item._id)
+                        : listKind === "pending"
+                          ? handleCancelInvitation(item.invitationId || item._id)
+                          : handleRemoveDummy(item._id)
+                    }
+                  />
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </div>
     </Modal>
   );
 };

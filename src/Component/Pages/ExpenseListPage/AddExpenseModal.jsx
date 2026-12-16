@@ -21,20 +21,12 @@ import { uploadImage } from '../../../api/upload';
 import { cldThumb } from '../../../helpers/cloudinaryUrl';
 import Button from '../../Common/Primitives/Button';
 import Input from '../../Common/Primitives/Input';
+import Modal from '../../Common/Modal/Modal';
+import { CATEGORY_OPTIONS } from '../../../helpers/categories';
 import { FaTimes, FaCamera, FaUsers, FaTag, FaCalendarAlt, FaUser, FaLock } from 'react-icons/fa';
 
-const CATEGORIES = [
-  { id: 'groceries', label: 'Groceries' },
-  { id: 'foodDining', label: 'Food & Dining' },
-  { id: 'transport', label: 'Transport' },
-  { id: 'utilities', label: 'Utilities' },
-  { id: 'health', label: 'Health' },
-  { id: 'entertainment', label: 'Entertainment' },
-  { id: 'shopping', label: 'Shopping' },
-  { id: 'education', label: 'Education' },
-  { id: 'rent', label: 'Rent' },
-  { id: 'other', label: 'Other' },
-];
+// Personal expenses store the built-in category id (#11: one shared list).
+const CATEGORIES = CATEGORY_OPTIONS.map((c) => ({ id: c.value, label: c.label }));
 
 export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expenseToEdit = null }) => {
   const dispatch = useDispatch();
@@ -305,11 +297,13 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
   const receiptThumb = receiptPreview || (receiptImage ? cldThumb(receiptImage, 80) : '');
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4 transition-opacity animate-fadeIn"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="add-expense-title"
+    <Modal
+      open
+      onClose={onClose}
+      panel={false}
+      labelledBy="add-expense-title"
+      closeOnBackdrop={false}
+      backdropClassName="items-end sm:items-center justify-center p-0 sm:p-4"
     >
       <div className="w-full max-w-lg bg-[var(--surface-1)] border border-[var(--border)] rounded-t-2xl sm:rounded-2xl shadow-[var(--shadow-floating)] overflow-hidden max-h-[90vh] flex flex-col">
         {/* Header */}
@@ -530,7 +524,7 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
           </div>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 };
 

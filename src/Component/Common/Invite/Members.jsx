@@ -1,127 +1,87 @@
-import { Avatar, Box, Typography, Chip, IconButton, Tooltip } from "@mui/material";
-import React from "react";
-import StarIcon from "@mui/icons-material/Star";
-import PersonIcon from "@mui/icons-material/Person";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import React from 'react';
+import { FaStar, FaTrashAlt, FaUserClock, FaUserSecret } from 'react-icons/fa';
+import Avatar from '../Primitives/Avatar';
 
-const Members = ({ user, index, memberTab, owner, currentUserId, onRemoveMember, onCancelInvitation }) => {
-  const isOwner = user._id === owner;
-  const isCurrentUserOwner = Boolean(currentUserId && owner && String(currentUserId) === String(owner));
+// One row in Manage members (#11, Tailwind).
+// kind: 'member' | 'pending' | 'guest'
+const fullName = (u) => [u?.firstName, u?.lastName].filter(Boolean).join(' ') || u?.name || 'User';
+
+const Pill = ({ tone, icon: Icon, children }) => {
+  const tones = {
+    brand: 'bg-[var(--brand-light)] text-[var(--brand)] border-[var(--brand)]/30',
+    muted: 'bg-[var(--surface-2)] text-[var(--text-secondary)] border-[var(--border)]',
+    warning: 'bg-[var(--warning-bg)] text-[var(--warning)] border-[var(--warning)]/30',
+  };
+  return (
+    <span className={`inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[11px] font-semibold ${tones[tone]}`}>
+      {Icon && <Icon className="w-2.5 h-2.5" />}
+      {children}
+    </span>
+  );
+};
+
+const Members = ({ user, kind = 'member', owner, currentUserId, canManage, onRemove }) => {
+  const isOwner = kind === 'member' && String(user._id) === String(owner);
+  const isMe = kind === 'member' && currentUserId && String(user._id) === String(currentUserId);
+  const name = kind === 'guest' ? user.name : fullName(user);
+
+  let removeLabel = null;
+  if (canManage && kind === 'member' && !isOwner) removeLabel = `Remove ${name} from the group`;
+  if (canManage && kind === 'pending') removeLabel = `Cancel the invitation to ${name}`;
+  if (canManage && kind === 'guest') removeLabel = `Remove guest ${name}`;
 
   return (
-    <Box
-      key={user._id || index}
-      sx={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        py: 1.5,
-        px: 2,
-        my: 1,
-        borderRadius: "12px",
-        bgcolor: "#FFFFFF",
-        border: "1px solid #F1F5F9",
-        boxShadow: "0 1px 3px rgba(0, 0, 0, 0.04)",
-        transition: "all 0.2s ease-in-out",
-        "&:hover": {
-          boxShadow: "0 4px 12px rgba(0, 0, 0, 0.06)",
-          borderColor: "#E2E8F0",
-        },
-      }}
-    >
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+    <li className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[var(--surface-1)] border border-[var(--border)]">
+      <div className="flex items-center gap-3 min-w-0">
         <Avatar
-          src={user.profile}
-          sx={{
-            width: 40,
-            height: 40,
-            bgcolor: isOwner ? "#1F7A6C" : "#3B82F6",
-            fontSize: 16,
-            fontWeight: 700,
-          }}
-        >
-          {user.firstName ? user.firstName.charAt(0) : "U"}
-        </Avatar>
-        <Box>
-          <Typography variant="subtitle2" fontWeight={600} color="text.primary" sx={{ lineHeight: 1.2 }}>
-            {user.firstName} {user.lastName || ""}
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            {user.email}
-          </Typography>
-        </Box>
-      </Box>
+          src={kind === 'guest' ? undefined : user.profile}
+          name={name}
+          size="md"
+          tone={kind === 'guest' ? 'muted' : kind === 'pending' ? 'warning' : 'brand'}
+        />
+        <div className="min-w-0">
+          <div className="text-sm font-semibold text-[var(--text-primary)] truncate">
+            {name}
+            {isMe && <span className="ml-1 text-xs font-medium text-[var(--text-secondary)]">(you)</span>}
+          </div>
+          <div className="text-xs text-[var(--text-secondary)] truncate">
+            {kind === 'guest' ? 'Guest (no account)' : user.email}
+          </div>
+        </div>
+      </div>
 
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-        {memberTab ? (
-          <Chip
-            icon={isOwner ? <StarIcon style={{ fontSize: 14 }} /> : <PersonIcon style={{ fontSize: 14 }} />}
-            label={isOwner ? "Owner" : "Member"}
-            size="small"
-            sx={{
-              borderRadius: "8px",
-              fontWeight: 600,
-              fontSize: "0.75rem",
-              px: 1,
-              ...(isOwner
-                ? { bgcolor: "#E6F4F1", color: "#1F7A6C", border: "1px solid #B2E2D9" }
-                : { bgcolor: "#F1F5F9", color: "#475569", border: "1px solid #E2E8F0" }),
-            }}
-          />
-        ) : (
-          <Chip
-            label="Pending Request"
-            size="small"
-            sx={{
-              borderRadius: "8px",
-              fontWeight: 600,
-              fontSize: "0.75rem",
-              bgcolor: "#FEF3C7",
-              color: "#D97706",
-              border: "1px solid #FDE68A",
-            }}
-          />
+      <div className="flex items-center gap-2 shrink-0">
+        {kind === 'member' &&
+          (isOwner ? (
+            <Pill tone="brand" icon={FaStar}>
+              Owner
+            </Pill>
+          ) : (
+            <Pill tone="muted">Member</Pill>
+          ))}
+        {kind === 'pending' && (
+          <Pill tone="warning" icon={FaUserClock}>
+            Pending
+          </Pill>
         )}
-
-        {/* Remove Member Button (Owner only, cannot remove owner) */}
-        {memberTab && isCurrentUserOwner && !isOwner && (
-          <Tooltip title="Remove member from group">
-            <IconButton
-              size="small"
-              onClick={() => onRemoveMember && onRemoveMember(user._id)}
-              sx={{
-                color: "#EF4444",
-                bgcolor: "#FEF2F2",
-                border: "1px solid #FCA5A5",
-                "&:hover": { bgcolor: "#FEE2E2", color: "#DC2626" },
-                p: 0.6,
-              }}
-            >
-              <DeleteOutlineIcon style={{ fontSize: 16 }} />
-            </IconButton>
-          </Tooltip>
+        {kind === 'guest' && (
+          <Pill tone="muted" icon={FaUserSecret}>
+            Guest
+          </Pill>
         )}
-
-        {/* Cancel Pending Invitation Button (Owner only) */}
-        {!memberTab && isCurrentUserOwner && (
-          <Tooltip title="Cancel / Delete invitation">
-            <IconButton
-              size="small"
-              onClick={() => onCancelInvitation && onCancelInvitation(user.invitationId || user._id)}
-              sx={{
-                color: "#EF4444",
-                bgcolor: "#FEF2F2",
-                border: "1px solid #FCA5A5",
-                "&:hover": { bgcolor: "#FEE2E2", color: "#DC2626" },
-                p: 0.6,
-              }}
-            >
-              <DeleteOutlineIcon style={{ fontSize: 16 }} />
-            </IconButton>
-          </Tooltip>
+        {removeLabel && (
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label={removeLabel}
+            title={removeLabel}
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--negative)] bg-[var(--negative-bg)] border border-[var(--negative)]/30 hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--negative)]"
+          >
+            <FaTrashAlt className="w-3.5 h-3.5" />
+          </button>
         )}
-      </Box>
-    </Box>
+      </div>
+    </li>
   );
 };
 

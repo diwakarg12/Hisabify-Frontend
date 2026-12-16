@@ -1,7 +1,7 @@
 // Small Tailwind spinners used while a chunk loads (#9).
 export const PageSpinner = ({ fullScreen = false }) => (
   <div
-    className={`${fullScreen ? 'min-h-screen bg-gray-100' : 'min-h-[40vh]'} flex items-center justify-center`}
+    className={`${fullScreen ? 'min-h-screen bg-[var(--bg-page)]' : 'min-h-[40vh]'} flex items-center justify-center`}
     aria-label="Loading"
     role="status"
   >

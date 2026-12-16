@@ -1,225 +1,136 @@
-//#region imports
-import React, { useState } from "react";
-import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  TextField,
-  Typography,
-} from "@mui/material";
-import { green, red } from "@mui/material/colors";
-import { useDispatch, useSelector } from "react-redux";
-import { sendMessage } from "../../../redux/messageSlice";
-//#endregion
+import React, { useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { FaPaperPlane } from 'react-icons/fa';
+import { sendMessage } from '../../../redux/messageSlice';
+import Card from '../../Common/Primitives/Card';
+import Input from '../../Common/Primitives/Input';
+import Button from '../../Common/Primitives/Button';
 
-//#region Component make Styles
-//#endregion
+// Contact form (#11, Tailwind). Only title and message are sent; the server
+// takes the sender from the session. Name, email and phone are shown read-only.
+const MAX_TITLE = 150; // same limits as server/src/routes/messageRouter.js
+const MAX_MESSAGE = 5000;
 
-//#region Function Component
 const Contact = () => {
   const dispatch = useDispatch();
-  //#region Component states
   const user = useSelector((store) => store.auth.user);
-  const [form, setForm] = useState({
-    firstName: user?.firstName,
-    lastName: user?.lastName,
-    email: user?.email,
-    phone: user?.phone,
-    title: "",
-    message: "",
-  });
-  //#endregion
+  const sending = useSelector((store) => store.message?.messageLoading);
+  const [form, setForm] = useState({ title: '', message: '' });
+  const [errors, setErrors] = useState({});
 
-  //#region Component hooks
-  React.useEffect(() => {
-    // Anything in here is fired on component mount.
-    return () => {
-      // Anything in here is fired on component unmount.
-    };
-  }, [dispatch]);
+  const validate = (f = form) => {
+    const e = {};
+    const title = f.title.trim();
+    const message = f.message.trim();
+    if (!title) e.title = 'Enter a title';
+    else if (title.length > MAX_TITLE) e.title = `At most ${MAX_TITLE} characters`;
+    if (!message) e.message = 'Enter a message';
+    else if (message.length > MAX_MESSAGE) e.message = `At most ${MAX_MESSAGE} characters`;
+    return e;
+  };
 
-  React.useEffect(() => {
-    // Anything in here is fired on component update.
-  });
-  //#endregion
-
-  //#region Component use Styles
-  //#endregion
-
-  //#region Component validation methods
-  //#endregion
-
-  //#region Component Api methods
-  //#endregion
-
-  //#region Component feature methods
-  const handleChange = (e) => {
+  const onChange = (e) => {
     const { name, value } = e.target;
-    setForm((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+    setForm((prev) => ({ ...prev, [name]: value }));
+    if (errors[name]) setErrors((prev) => ({ ...prev, [name]: undefined }));
   };
 
-  const handleSubmit = async () => {
-
-    await dispatch(sendMessage(form)).unwrap();
-
-    setForm({
-      firstName: user?.firstName,
-      lastName: user?.lastName,
-      email: user?.email,
-      phone: user?.phone,
-      title: "",
-      message: "",
-    });
+  const onSubmit = async (e) => {
+    e.preventDefault();
+    if (sending) return;
+    const found = validate();
+    setErrors(found);
+    if (Object.keys(found).length) return;
+    try {
+      await dispatch(
+        sendMessage({
+          firstName: user?.firstName,
+          lastName: user?.lastName,
+          email: user?.email,
+          phone: user?.phone,
+          title: form.title.trim(),
+          message: form.message.trim(),
+        })
+      ).unwrap();
+      setForm({ title: '', message: '' });
+    } catch {
+      // the thunk already showed the error; keep what was typed
+    }
   };
-  //#endregion
 
-  //#region Component JSX.members
+  const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
 
-  //#endregion
-
-  //#region Component renders
   return (
-    <Box
-      sx={{
-        minHeight: {
-          xs: "86vh",
-          md: "96vh",
-        },
-        backgroundColor: "#f6f9fc",
-        display: "flex",
-        justifyContent: "center",
-        alignItems: "center",
-        px: { xs: 1, md: 4 },
-      }}
-    >
-      <Card
-        sx={{
-          width: { xs: "98%", sm: "90%", md: "80%", lg: "80%" },
-          boxShadow: 12,
-          borderRadius: 3,
-        }}
-      >
-        <CardContent sx={{ p: { xs: 3, md: 3 } }}>
-          {/* Header */}
-          <Typography
-            variant="h5"
-            fontWeight={600}
-            mb={3}
-            sx={{
-              textDecoration: "underline",
-              textDecorationColor: "#F24E1E",
-              textUnderlineOffset: "4px",
-            }}
-          >
-            Contact Us
-          </Typography>
+    <div className="max-w-2xl mx-auto w-full px-3 sm:px-4 py-4 sm:py-8">
+      <Card>
+        <form onSubmit={onSubmit} noValidate className="space-y-5">
+          <div>
+            <h2 className="text-xl font-extrabold text-[var(--text-primary)]">Contact us</h2>
+            <p className="text-sm text-[var(--text-secondary)] mt-1">
+              Questions, ideas or a problem? Send us a message and we&apos;ll get back to you by email.
+            </p>
+          </div>
 
-          {/* Name Fields */}
-          <Box
-            sx={{
-              display: "flex",
-              flexDirection: { xs: "column", md: "row" },
-              gap: 2,
-            }}
-          >
-            <TextField
-              label="First Name"
-              name="firstName"
-              fullWidth
-              value={form.firstName}
-              onChange={handleChange}
-              disabled
-            />
-            <TextField
-              label="Last Name"
-              name="lastName"
-              fullWidth
-              value={form.lastName}
-              onChange={handleChange}
-              disabled
-            />
-          </Box>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] p-3 text-sm">
+            <div className="min-w-0">
+              <div className="text-xs text-[var(--text-muted)]">From</div>
+              <div className="font-semibold text-[var(--text-primary)] truncate">{fullName || '—'}</div>
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs text-[var(--text-muted)]">Reply to</div>
+              <div className="font-semibold text-[var(--text-primary)] truncate">{user?.email || '—'}</div>
+              {user?.phone && <div className="text-xs text-[var(--text-secondary)] truncate">{user.phone}</div>}
+            </div>
+          </div>
 
-          {/* Email & Phone */}
-          <Box
-            sx={{
-              mt: 2,
-              display: "flex",
-              flexDirection: { xs: "column", md: "row" },
-              gap: 2,
-            }}
-          >
-            <TextField
-              label="Email"
-              name="email"
-              type="email"
-              fullWidth
-              value={form.email}
-              onChange={handleChange}
-              disabled
-            />
-            <TextField
-              label="Phone"
-              name="phone"
-              type="tel"
-              fullWidth
-              value={form.phone}
-              onChange={handleChange}
-              disabled
-            />
-          </Box>
-
-          {/* Message Title */}
-          <TextField
+          <Input
             label="Title"
             name="title"
-            type="text"
-            fullWidth
-            sx={{ mt: 2 }}
             value={form.title}
-            onChange={handleChange}
+            onChange={onChange}
+            onBlur={() => form.title && setErrors((p) => ({ ...p, title: validate().title }))}
+            error={errors.title}
+            maxLength={MAX_TITLE}
+            required
           />
 
-          {/* Message */}
-          <TextField
-            label="Message"
-            name="message"
-            multiline
-            rows={4}
-            fullWidth
-            sx={{ mt: 2 }}
-            value={form.message}
-            onChange={handleChange}
-          />
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="contact-message" className="text-sm font-semibold text-[var(--text-primary)]">
+              Message <span className="text-[var(--negative)]">*</span>
+            </label>
+            <textarea
+              id="contact-message"
+              name="message"
+              rows={6}
+              value={form.message}
+              onChange={onChange}
+              maxLength={MAX_MESSAGE}
+              aria-invalid={Boolean(errors.message)}
+              aria-describedby={errors.message ? 'contact-message-error' : 'contact-message-count'}
+              className={`tactile-input w-full px-3 py-2.5 text-base text-[var(--text-primary)] placeholder-[var(--text-muted)] resize-y ${
+                errors.message ? 'border-[var(--negative)]' : ''
+              }`}
+              placeholder="How can we help?"
+            />
+            <div className="flex justify-between text-xs">
+              <span id="contact-message-error" className="font-medium text-[var(--negative)]">
+                {errors.message || ''}
+              </span>
+              <span id="contact-message-count" className="text-[var(--text-muted)] tabular-nums">
+                {form.message.length}/{MAX_MESSAGE}
+              </span>
+            </div>
+          </div>
 
-          {/* Submit */}
-          <Button
-            variant="contained"
-            fullWidth
-            onClick={handleSubmit}
-            sx={{
-              mt: 2,
-              backgroundColor: red[300],
-              "&:hover": {
-                backgroundColor: green[600],
-              },
-              fontWeight: 600,
-            }}
-          >
-            Send Message
-          </Button>
-        </CardContent>
+          <div className="flex justify-end">
+            <Button type="submit" icon={FaPaperPlane} isLoading={sending} className="min-w-32">
+              {sending ? 'Sending…' : 'Send message'}
+            </Button>
+          </div>
+        </form>
       </Card>
-    </Box>
+    </div>
   );
-  //#endregion
 };
-//#endregion
 
-//#region Component export
 export default Contact;
-//#endregion

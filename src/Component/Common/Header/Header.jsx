@@ -11,6 +11,7 @@ import usePolling from '../../../helpers/usePolling';
 import { FaBell, FaUserPlus, FaSignOutAlt, FaMoon, FaSun, FaChartPie, FaQrcode } from 'react-icons/fa';
 import { cldThumb } from '../../../helpers/cloudinaryUrl';
 import { api } from '../../../api/client';
+import { useTheme } from '../../../theme/useTheme';
 
 export const Header = () => {
   const dispatch = useDispatch();
@@ -22,7 +23,8 @@ export const Header = () => {
   const [openNotifications, setOpenNotifications] = useState(false);
   const [openScanPay, setOpenScanPay] = useState(false);
   const [unreadNotifs, setUnreadNotifs] = useState(0);
-  const [isDarkMode, setIsDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
+  const { theme, setPref: setThemePref } = useTheme();
+  const isDarkMode = theme === 'dark';
 
   // Badge: only the unread count, every 30 s while the tab is visible (#9).
   usePolling(
@@ -38,17 +40,8 @@ export const Header = () => {
     { enabled: Boolean(isAuthenticated) }
   );
 
-  const toggleDarkMode = () => {
-    const nextDark = !isDarkMode;
-    setIsDarkMode(nextDark);
-    if (nextDark) {
-      document.documentElement.classList.add('dark');
-      document.documentElement.setAttribute('data-theme', 'dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      document.documentElement.setAttribute('data-theme', 'light');
-    }
-  };
+  // An explicit light/dark choice, remembered on this device (#11). Settings also offers "System".
+  const toggleDarkMode = () => setThemePref(isDarkMode ? 'light' : 'dark');
 
   const handleLogout = async () => {
     await dispatch(logout()).unwrap();
@@ -86,7 +79,8 @@ export const Header = () => {
         <button
           onClick={toggleDarkMode}
           className="w-9 h-9 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--surface-2)] transition-colors"
-          aria-label="Toggle dark mode"
+          aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={isDarkMode ? 'Light mode' : 'Dark mode'}
         >
           {isDarkMode ? <FaSun className="w-4 h-4 text-amber-400" /> : <FaMoon className="w-4 h-4" />}
         </button>

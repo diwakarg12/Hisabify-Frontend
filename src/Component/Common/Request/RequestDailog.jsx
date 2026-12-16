@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { reviewReceivedRequest, selectReceived } from '../../../redux/requestSlice';
 import { getAllGroup } from '../../../redux/groupSlice';
 import RequestTile from './RequestTile';
+import Modal from '../Modal/Modal';
 import { FaTimes, FaUserPlus } from 'react-icons/fa';
 
 export const RequestDailog = ({ open, onClose }) => {
@@ -21,17 +22,19 @@ export const RequestDailog = ({ open, onClose }) => {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center sm:justify-end p-4 pt-16 sm:pr-12 bg-black/50 backdrop-blur-xs animate-fadeIn"
-      role="dialog"
-      aria-modal="true"
+    <Modal
+      open
+      onClose={onClose}
+      panel={false}
+      labelledBy="requests-title"
+      backdropClassName="items-start justify-center sm:justify-end p-4 pt-16 sm:pr-12"
     >
       <div className="w-full max-w-sm bg-[var(--surface-1)] border border-[var(--border)] rounded-2xl shadow-[var(--shadow-floating)] overflow-hidden">
         {/* Header */}
         <div className="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between bg-[var(--surface-2)]">
           <div className="flex items-center gap-2">
             <FaUserPlus className="w-4 h-4 text-[var(--brand)]" />
-            <h3 className="text-sm font-bold text-[var(--text-primary)]">Group invitations</h3>
+            <h3 id="requests-title" className="text-sm font-bold text-[var(--text-primary)]">Group invitations</h3>
           </div>
           <button
             onClick={onClose}
@@ -62,7 +65,7 @@ export const RequestDailog = ({ open, onClose }) => {
           )}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 };
 

@@ -2,7 +2,8 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { getExpenses, deleteExpense, checkExpenseStamp, selectExpenseList } from '../../../redux/expenseSlice';
-import { formatMoney, formatSpentDate, toDateInput, formatAddedOnDate, isExpenseUpdated, CATEGORY_COLORS, isCustomCategory, getCategoryColor } from '../../../helpers/formatters';
+import { formatMoney, formatSpentDate, toDateInput, formatAddedOnDate, isExpenseUpdated } from '../../../helpers/formatters';
+import { categoryInfo, sameCategory, CATEGORY_OPTIONS } from '../../../helpers/categories';
 import { isLegacyLendBorrow } from '../../../helpers/lendBorrow';
 import Card from '../../Common/Primitives/Card';
 import Button from '../../Common/Primitives/Button';
@@ -14,6 +15,7 @@ import GroupBalancesPanel from '../../Common/Balances/GroupBalancesPanel';
 import { fetchGroupBalances, toMonthKey } from '../../../redux/balanceSlice';
 import usePolling from '../../../helpers/usePolling';
 import { useConfirm } from '../../Common/Modal/ConfirmDialogContext';
+import Modal from '../../Common/Modal/Modal';
 import {
   FaSearch,
   FaPlus,
@@ -24,18 +26,7 @@ import {
   FaUser,
   FaCalendarAlt,
   FaImage,
-  FaShoppingBasket,
-  FaUtensils,
-  FaCar,
-  FaBolt,
-  FaHeartbeat,
-  FaGamepad,
-  FaShoppingBag,
-  FaGraduationCap,
-  FaHome,
-  FaHandHoldingUsd,
   FaTag,
-  FaPlane,
   FaFilter,
   FaExchangeAlt,
   FaArrowRight,
@@ -163,11 +154,13 @@ export const ExpenseContainer = () => {
       const matchSearch =
         !searchQuery.trim() ||
         (item.description && item.description.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        (item.category && item.category.toLowerCase().includes(searchQuery.toLowerCase()));
+        (item.category &&
+          (item.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            categoryInfo(item.category).label.toLowerCase().includes(searchQuery.toLowerCase())));
 
       const matchCategory =
         selectedCategory === 'all' ||
-        (item.category && item.category.toLowerCase() === selectedCategory.toLowerCase());
+        sameCategory(item.category, selectedCategory);
 
       let matchMember = true;
       if (groupId && selectedMember !== 'all') {
@@ -244,6 +237,17 @@ export const ExpenseContainer = () => {
     }
   };
 
+  // The detail popup is for narrow screens only; widening the window closes it
+  // (the side pane shows the expense there), so it can't hold the page's scroll lock.
+  useEffect(() => {
+    if (!isMobileDetailOpen) return undefined;
+    const wide = window.matchMedia('(min-width: 1024px)');
+    const onChange = () => wide.matches && setIsMobileDetailOpen(false);
+    onChange();
+    wide.addEventListener('change', onChange);
+    return () => wide.removeEventListener('change', onChange);
+  }, [isMobileDetailOpen]);
+
   const handleExpenseClick = (item) => {
     setSelectedExpenseId(item._id);
     if (window.innerWidth < 1024) {
@@ -256,23 +260,6 @@ export const ExpenseContainer = () => {
     'July', 'August', 'September', 'October', 'November', 'December'
   ];
 
-  const getCategoryIcon = (catKey) => {
-    const c = (catKey || '').toLowerCase().trim();
-    if (c === 'settlement') return FaExchangeAlt;
-    if (c === 'groceries') return FaShoppingBasket;
-    if (c === 'fooddining' || c === 'food & dining' || c === 'food') return FaUtensils;
-    if (c === 'rent & bills' || c === 'rent' || c === 'home') return FaHome;
-    if (c === 'travel & fuel' || c === 'transport' || c === 'travel' || c === 'cab' || c === 'fuel') return FaCar;
-    if (c === 'shopping') return FaShoppingBag;
-    if (c === 'entertainment') return FaGamepad;
-    if (c === 'medical' || c === 'health') return FaHeartbeat;
-    if (c === 'trip & vacation' || c === 'trip' || c === 'vacation') return FaPlane;
-    if (c === 'utilities' || c === 'bills') return FaBolt;
-    if (c === 'education') return FaGraduationCap;
-    if (c.includes('lent') || c.includes('lend') || c.includes('friend')) return FaHandHoldingUsd;
-    
-    return FaTag;
-  };
 
   // Reusable Expense Detail Content Component
   const DetailContent = ({ expense, onCloseMobile }) => {
@@ -306,9 +293,7 @@ export const ExpenseContainer = () => {
                 {expense.lendBorrowId && <span className="normal-case tracking-normal font-semibold text-[var(--brand)]">· moved to Lend &amp; Borrow</span>}
               </span>
             ) : (
-              <Badge variant="category" categoryName={expense.category}>
-                {expense.category}
-              </Badge>
+              <Badge variant="category" categoryName={expense.category} />
             )}
             <h3 className="text-lg font-bold text-[var(--text-primary)] mt-1.5 leading-snug">
               {expense.description || (settlement ? 'Settlement' : '')}
@@ -567,16 +552,11 @@ export const ExpenseContainer = () => {
             ))
           ) : (
             <>
-              <option value="groceries">Groceries</option>
-              <option value="foodDining">Food & Dining</option>
-              <option value="transport">Transport</option>
-              <option value="utilities">Utilities</option>
-              <option value="health">Health</option>
-              <option value="entertainment">Entertainment</option>
-              <option value="shopping">Shopping</option>
-              <option value="education">Education</option>
-              <option value="rent">Rent</option>
-              <option value="other">Other</option>
+              {CATEGORY_OPTIONS.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
             </>
           )}
         </select>
@@ -667,13 +647,10 @@ export const ExpenseContainer = () => {
                     const payerName = partyLabel(getPayer(item), user?._id);
                     const receiverName = settlement ? partyLabel(getSettlementTo(item), user?._id) : null;
 
-                    const isCustom = !settlement && isCustomCategory(item.category);
-                    const CatIcon = settlement ? FaExchangeAlt : getCategoryIcon(item.category);
-                    const catColor = settlement
-                      ? '#64748B'
-                      : isCustom
-                        ? '#0D9488'
-                        : (getCategoryColor(item.category) || CATEGORY_COLORS.other);
+                    const cat = categoryInfo(settlement ? 'settlement' : item.category);
+                    const isCustom = !settlement && cat.custom;
+                    const CatIcon = cat.icon;
+                    const catColor = cat.color;
 
                     return (
                       <div
@@ -727,8 +704,8 @@ export const ExpenseContainer = () => {
                                 <span className="text-[9px] font-black uppercase tracking-wider bg-teal-600 text-white px-1 rounded ml-0.5">Custom</span>
                               </span>
                             ) : (
-                              <span className="capitalize font-semibold text-[var(--text-primary)] bg-[var(--surface-2)] px-2 py-0.5 rounded-md border border-[var(--border)] text-[11px]">
-                                {item.category || 'Other'}
+                              <span className="font-semibold text-[var(--text-primary)] bg-[var(--surface-2)] px-2 py-0.5 rounded-md border border-[var(--border)] text-[11px]">
+                                {cat.display}
                               </span>
                             )}
                             {settlement ? (
@@ -795,15 +772,15 @@ export const ExpenseContainer = () => {
 
       {/* Mobile Detail Popup Modal */}
       {isMobileDetailOpen && selectedExpense && (
-        <div
-          className="lg:hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fadeIn overflow-y-auto"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setIsMobileDetailOpen(false)}
+        <Modal
+          open
+          onClose={() => setIsMobileDetailOpen(false)}
+          panel={false}
+          ariaLabel="Expense details"
+          backdropClassName="lg:hidden items-center justify-center p-3 sm:p-4 overflow-y-auto"
         >
           <div
             className="w-full max-w-lg max-h-[88vh] my-auto overflow-y-auto rounded-2xl shadow-[var(--shadow-floating)] bg-[var(--surface-1)]"
-            onClick={(e) => e.stopPropagation()}
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
             <DetailContent
@@ -811,7 +788,7 @@ export const ExpenseContainer = () => {
               onCloseMobile={() => setIsMobileDetailOpen(false)}
             />
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Global Add / Edit Expense Modal */}
@@ -843,17 +820,18 @@ export const ExpenseContainer = () => {
 
       {/* Full-Screen Receipt Preview Modal */}
       {fullReceiptUrl && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn"
-          onClick={() => setFullReceiptUrl(null)}
+        <Modal
+          open
+          onClose={() => setFullReceiptUrl(null)}
+          panel={false}
+          ariaLabel="Receipt image"
+          zIndex={60}
+          backdropClassName="items-center justify-center p-4 bg-black/80"
         >
-          <div
-            className="relative max-w-4xl max-h-[90vh] w-full flex flex-col items-center justify-center"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="relative max-w-4xl max-h-[90vh] w-full flex flex-col items-center justify-center pointer-events-none">
             <button
               onClick={() => setFullReceiptUrl(null)}
-              className="absolute -top-12 right-0 text-white bg-white/20 hover:bg-white/40 p-2 rounded-full backdrop-blur-sm transition-colors"
+              className="pointer-events-auto absolute -top-12 right-0 text-white bg-white/20 hover:bg-white/40 p-2 rounded-full backdrop-blur-sm transition-colors"
               aria-label="Close image preview"
             >
               <FaTimes className="w-5 h-5" />
@@ -861,10 +839,10 @@ export const ExpenseContainer = () => {
             <img
               src={cldUrl(fullReceiptUrl)}
               alt="Full Receipt Attachment"
-              className="max-w-full max-h-[85vh] w-auto h-auto object-contain rounded-2xl shadow-2xl border border-white/20"
+              className="pointer-events-auto max-w-full max-h-[85vh] w-auto h-auto object-contain rounded-2xl shadow-2xl border border-white/20"
             />
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

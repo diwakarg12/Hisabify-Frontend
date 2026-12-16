@@ -13,6 +13,7 @@ import {
 } from '../../../helpers/expenseParties';
 import Button from '../../Common/Primitives/Button';
 import Input from '../../Common/Primitives/Input';
+import Modal from '../../Common/Modal/Modal';
 import { FaArrowRight, FaCheckCircle, FaExchangeAlt, FaTimes } from 'react-icons/fa';
 
 const EMPTY = [];
@@ -20,7 +21,7 @@ const EMPTY = [];
 // India date as YYYY-MM-DD (shared helper; empty → today).
 const toLocalDateInput = toDateInput;
 
-const money = (amt) => formatMoney(amt, 'INR', 'en-IN', !Number.isInteger(Number(amt)));
+const money = (amt) => formatMoney(amt);
 
 // Outer shell: hooks-free early return; the form mounts fresh on every open,
 // so its initial state is always derived from the current props.
@@ -289,12 +290,7 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
     } disabled:opacity-50 disabled:cursor-not-allowed`;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fadeIn"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="settle-title"
-    >
+    <Modal open onClose={onClose} panel={false} labelledBy="settle-title" closeOnBackdrop={false}>
       <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-[var(--surface-1)] border border-[var(--border)] rounded-2xl shadow-[var(--shadow-floating)]">
         {/* Header */}
         <div className="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between bg-[var(--surface-2)]">
@@ -483,7 +479,7 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
           </form>
         )}
       </div>
-    </div>
+    </Modal>
   );
 };
 

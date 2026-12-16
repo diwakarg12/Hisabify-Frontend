@@ -2,13 +2,13 @@
 // MUI isn't part of the first download. Same layout, sizes and breakpoints as
 // the MUI version it replaces (MUI sm = 600px, md = 900px).
 const Bone = ({ className = '', style }) => (
-  <div className={`bg-black/[0.11] animate-pulse rounded ${className}`} style={style} />
+  <div className={`bg-[var(--text-primary)]/10 animate-pulse rounded ${className}`} style={style} />
 );
 
 const SkeletonLoader = () => (
-  <div className="flex min-h-screen bg-[#f3f4f6]" aria-label="Loading" role="status">
+  <div className="flex min-h-screen bg-[var(--bg-page)]" aria-label="Loading" role="status">
     {/* Sidebar — hidden on mobile */}
-    <div className="hidden min-[600px]:flex w-[200px] min-[900px]:w-[220px] min-h-screen bg-white border-r border-[#e5e7eb] p-4 flex-col gap-3 shrink-0">
+    <div className="hidden min-[600px]:flex w-[200px] min-[900px]:w-[220px] min-h-screen bg-[var(--surface-1)] border-r border-[var(--border)] p-4 flex-col gap-3 shrink-0">
       {/* Logo */}
       <Bone className="w-[80%] h-9 mb-4" />
 

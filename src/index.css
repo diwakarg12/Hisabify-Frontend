@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* dark: utilities follow the app's theme (the .dark class, #11), not the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   /* Page & Surfaces */
   --bg-page: #F8F9FA;
@@ -31,18 +34,6 @@
   --shadow-3d-hover: 0 8px 20px -4px rgba(0, 0, 0, 0.1), 0 4px 8px -2px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   --shadow-3d-press: inset 0 2px 4px 0 rgba(0, 0, 0, 0.12), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
   --shadow-floating: 0 12px 32px -8px rgba(0, 0, 0, 0.12), 0 4px 12px -2px rgba(0, 0, 0, 0.08);
-
-  /* Fixed Category Colors */
-  --cat-groceries: #1D9E75;
-  --cat-food-dining: #D85A30;
-  --cat-transport: #378ADD;
-  --cat-utilities: #7F77DD;
-  --cat-health: #97C459;
-  --cat-entertainment: #EF9F27;
-  --cat-shopping: #D4537E;
-  --cat-education: #185FA5;
-  --cat-rent: #5F5E5A;
-  --cat-other: #B4B2A9;
 }
 
 [data-theme='dark'], .dark {
@@ -198,6 +189,14 @@ body {
   cursor: not-allowed;
   box-shadow: none;
 }
+
+/* Dialog animations (#11). The animate-* names were used before but never defined. */
+@keyframes hf-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hf-scale-up { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes hf-sheet-up { from { transform: translateY(24px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+.animate-fadeIn { animation: hf-fade-in 150ms ease-out both; }
+.animate-scaleUp { animation: hf-scale-up 180ms ease-out both; }
+.animate-sheetUp { animation: hf-sheet-up 200ms ease-out both; }
 
 /* Reduced Motion Override */
 @media (prefers-reduced-motion: reduce) {

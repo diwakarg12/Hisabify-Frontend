@@ -8,6 +8,7 @@ import { parseRupeesToPaise, AMOUNT_ERROR } from '../../../helpers/money';
 import { summarizeContacts, normalizePhone, looksLikeEmail, formatPhone } from '../../../helpers/lendBorrow';
 import Button from '../../Common/Primitives/Button';
 import Input from '../../Common/Primitives/Input';
+import Modal from '../../Common/Modal/Modal';
 import {
   FaTimes, FaHandHoldingUsd, FaCalendarAlt, FaUser, FaArrowUp, FaArrowDown, FaCheck, FaLock,
   FaTrashAlt, FaPhoneAlt, FaUserCheck, FaUsers, FaExchangeAlt,
@@ -279,11 +280,13 @@ export const AddLendBorrowModal = ({
     : isEditMode ? 'Edit Lend / Borrow Record' : 'Record Lend / Borrow Amount';
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4 transition-opacity animate-fadeIn"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="lend-borrow-title"
+    <Modal
+      open
+      onClose={onClose}
+      panel={false}
+      labelledBy="lend-borrow-title"
+      closeOnBackdrop={false}
+      backdropClassName="items-end sm:items-center justify-center p-0 sm:p-4"
     >
       <div className="w-full max-w-lg bg-[var(--surface-1)] border border-[var(--border)] rounded-t-2xl sm:rounded-2xl shadow-[var(--shadow-floating)] overflow-hidden max-h-[90vh] flex flex-col">
         {/* Header */}
@@ -525,7 +528,7 @@ export const AddLendBorrowModal = ({
           </form>
         )}
       </div>
-    </div>
+    </Modal>
   );
 };
 
