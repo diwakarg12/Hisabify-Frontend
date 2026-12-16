@@ -1,11 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { getAllGroup, deleteGroup } from '../../../redux/groupSlice';
-import { getExpenses } from '../../../redux/expenseSlice';
+import { fetchBalanceSummary, toMonthKey } from '../../../redux/balanceSlice';
 import { formatMoney } from '../../../helpers/formatters';
-import { calculateUserBalances } from '../../../helpers/balanceCalculator';
-import { userKey, pairwiseOwed } from '../../../helpers/expenseParties';
+import { userKey } from '../../../helpers/expenseParties';
+import PartyBalanceList from '../../Common/Balances/PartyBalanceList';
 import Card from '../../Common/Primitives/Card';
 import Button from '../../Common/Primitives/Button';
 import Badge from '../../Common/Primitives/Badge';
@@ -30,7 +30,7 @@ export const TeamList = () => {
 
   const { user } = useSelector((state) => state.auth);
   const { groups = [], groupLoading } = useSelector((state) => state.group);
-  const { groupExpenses = {} } = useSelector((state) => state.expense);
+  const summary = useSelector((state) => state.balance.summary);
 
   const [openAddGroup, setOpenAddGroup] = useState(false);
   const [editingGroup, setEditingGroup] = useState(null);
@@ -49,31 +49,32 @@ export const TeamList = () => {
     dispatch(getAllGroup());
   }, [dispatch]);
 
+  // All-time balances and the selected month's spending for every group, in
+  // one request. Later month changes reload quietly.
+  const monthKey = toMonthKey(selectedMonth, selectedYear);
+  const hasSummary = !!summary.data;
   useEffect(() => {
-    if (groups.length > 0) {
-      groups.forEach((g) => dispatch(getExpenses(g._id)));
-    }
-  }, [dispatch, groups]);
+    dispatch(fetchBalanceSummary({ month: monthKey, isBackground: hasSummary }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dispatch, monthKey]);
 
-  const { groupBalancesMap } = calculateUserBalances(
-    groups,
-    groupExpenses,
-    [],
-    user?._id,
-    selectedMonth,
-    selectedYear
-  );
+  const balanceByGroup = useMemo(() => {
+    const map = {};
+    (summary.data?.groups || []).forEach((g) => { map[g.groupId] = g; });
+    return map;
+  }, [summary.data]);
+  const monthReady = summary.month === monthKey;
 
-  // Open Settle Up preselecting the direction from the all-time pairwise balance:
-  // if I owe them, I pay them; if they owe me, they pay me.
+  // Open Settle Up with someone: if a suggested payment says they pay me,
+  // they are "From"; otherwise I pay them.
   const openSettleWith = (groupId, otherKey) => {
     const myKey = userKey(user?._id);
     if (!otherKey || !myKey || otherKey === myKey) {
       setOpenSettle({ groupId, fromKey: null, toKey: null });
       return;
     }
-    const iOwe = pairwiseOwed(groupExpenses[groupId] || [], myKey, otherKey);
-    const theyPayMe = iOwe < 0;
+    const owedToMe = balanceByGroup[groupId]?.me?.owed || [];
+    const theyPayMe = owedToMe.some((t) => t.from === otherKey);
     setOpenSettle({
       groupId,
       fromKey: theyPayMe ? otherKey : myKey,
@@ -172,8 +173,10 @@ export const TeamList = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {groups.map((group) => {
-            const gData = groupBalancesMap[group._id] || { netBalance: 0, memberBalances: [] };
-            const net = gData.netBalance;
+            const gData = balanceByGroup[group._id];
+            const net = gData?.myNet || 0;
+            const month = monthReady ? gData?.month : null;
+            const monthFigure = (v) => (month ? formatMoney(v) : '…');
             const isOwner = String(group.createdBy?._id || group.createdBy) === String(user?._id);
 
             return (
@@ -247,30 +250,41 @@ export const TeamList = () => {
 
                   {/* Derived Group Spending Summary & Your Position Banner */}
                   <div className="my-2 p-3.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] space-y-2.5 shadow-sm">
-                    {/* Top row: Total Group Spend & You Spent */}
-                    <div className="grid grid-cols-2 gap-2 pb-2 border-b border-[var(--border)]/60 text-xs">
+                    {/* Top row: the selected month's spending */}
+                    <div className="grid grid-cols-3 gap-2 pb-2 border-b border-[var(--border)]/60 text-xs">
                       <div>
                         <span className="text-[10px] uppercase font-bold text-[var(--text-secondary)] tracking-wider block">
-                          Total Group Spend
+                          Group spend
                         </span>
                         <span className="text-sm font-bold text-[var(--text-primary)]">
-                          {formatMoney(gData.totalGroupSpend)}
+                          {monthFigure(month?.totalSpend)}
+                        </span>
+                      </div>
+                      <div className="text-center">
+                        <span className="text-[10px] uppercase font-bold text-[var(--text-secondary)] tracking-wider block">
+                          You paid
+                        </span>
+                        <span className="text-sm font-bold text-[var(--brand)]">
+                          {monthFigure(month?.myPaid)}
                         </span>
                       </div>
                       <div className="text-right">
                         <span className="text-[10px] uppercase font-bold text-[var(--text-secondary)] tracking-wider block">
-                          You Spent
+                          Your share
                         </span>
-                        <span className="text-sm font-bold text-[var(--brand)]">
-                          {formatMoney(gData.userTotalSpent)}
+                        <span className="text-sm font-bold text-[var(--text-primary)]">
+                          {monthFigure(month?.myShare)}
                         </span>
                       </div>
+                      <span className="col-span-3 text-[10px] text-[var(--text-muted)]">
+                        In {MONTHS[selectedMonth]} {selectedYear}
+                      </span>
                     </div>
 
                     {/* Bottom row: Your Position */}
                     <div className="flex items-center justify-between gap-2 pt-0.5">
                       <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
-                        Your position
+                        Your position <span className="normal-case font-normal text-[10px] text-[var(--text-muted)]">(all-time)</span>
                       </span>
                       <Badge variant={net > 0 ? 'positive' : net < 0 ? 'negative' : 'neutral'}>
                         {net > 0
@@ -287,66 +301,16 @@ export const TeamList = () => {
                     <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider block mb-2">
                       Member balances
                     </span>
-                    {gData.memberBalances.length === 0 ? (
-                      <span className="text-[var(--text-muted)] italic block py-1">No active balance in group</span>
+                    {!gData ? (
+                      <span className="text-[var(--text-muted)] italic block py-1">Loading balances…</span>
                     ) : (
                       <div className="space-y-1.5">
-                        {gData.memberBalances.map((mb, i) => (
-                          <div
-                            key={mb.key || i}
-                            className={`flex justify-between items-center py-2 px-2.5 rounded-lg border border-transparent transition-colors ${
-                              mb.isCurrentUser
-                                ? 'bg-[var(--brand-light)]/40 border-[var(--brand)]/20'
-                                : 'border-b border-[var(--border)]/40'
-                            }`}
-                          >
-                            <div>
-                              <span className="font-semibold text-[var(--text-primary)] flex items-center gap-1 truncate max-w-[160px]">
-                                {mb.isCurrentUser ? (
-                                  <>
-                                    <span>You</span>
-                                    <span className="text-[10px] text-[var(--brand)] font-normal">({mb.member.firstName})</span>
-                                  </>
-                                ) : (
-                                  `${mb.member.firstName} ${mb.member.lastName || ''}`.trim()
-                                )}
-                              </span>
-                              <span className="text-[10px] text-[var(--text-secondary)] block mt-0.5">
-                                Spent in {MONTHS[selectedMonth]}: <strong className="text-[var(--text-primary)]">{formatMoney(mb.totalSpent)}</strong>
-                              </span>
-                            </div>
-                            <div className="flex flex-col items-end shrink-0">
-                              <span
-                                className={`font-semibold tabular-nums text-xs ${
-                                  mb.amount > 0
-                                    ? 'text-[var(--positive)]'
-                                    : mb.amount < 0
-                                      ? 'text-[var(--negative)]'
-                                      : 'text-[var(--text-muted)]'
-                                }`}
-                              >
-                                {mb.amount > 0
-                                  ? `will get ${formatMoney(mb.amount)}`
-                                  : mb.amount < 0
-                                    ? `has to give ${formatMoney(Math.abs(mb.amount))}`
-                                    : 'All clear'}
-                              </span>
-                              {!mb.isCurrentUser && mb.key && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    openSettleWith(group._id, mb.key);
-                                  }}
-                                  className="text-[10px] font-semibold text-[var(--brand)] hover:underline mt-0.5"
-                                  aria-label={`Settle with ${mb.member.firstName || 'member'}`}
-                                >
-                                  Settle
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        ))}
+                        <PartyBalanceList
+                          parties={gData.parties}
+                          monthLabel={month ? MONTHS[selectedMonth] : null}
+                          onSettle={(key) => openSettleWith(group._id, key)}
+                          limit={Infinity}
+                        />
                       </div>
                     )}
                   </div>

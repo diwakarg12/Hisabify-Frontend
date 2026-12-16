@@ -10,6 +10,8 @@ import Input from '../../Common/Primitives/Input';
 import EmptyState from '../../Common/Primitives/EmptyState';
 import AddExpenseModal from './AddExpenseModal';
 import SettleUpModal from './SettleUpModal';
+import GroupBalancesPanel from '../../Common/Balances/GroupBalancesPanel';
+import { fetchGroupBalances } from '../../../redux/balanceSlice';
 import { useConfirm } from '../../Common/Modal/ConfirmDialogContext';
 import {
   FaSearch,
@@ -49,6 +51,8 @@ import {
   canModifyExpense,
 } from '../../../helpers/expenseParties';
 
+const EMPTY_LIST = [];
+
 export const ExpenseContainer = () => {
   const { groupId } = useParams();
   const dispatch = useDispatch();
@@ -56,13 +60,11 @@ export const ExpenseContainer = () => {
 
   const { user } = useSelector((state) => state.auth);
   const { groups = [] } = useSelector((state) => state.group);
-  const { expenses = [], groupExpenses = {}, expenseLoading } = useSelector((state) => {
-    return {
-      expenses: groupId ? state.expense.groupExpenses[groupId] || [] : state.expense.personalExpenses || [],
-      expenseLoading: state.expense.expenseLoading,
-      groupExpenses: state.expense.groupExpenses,
-    };
-  });
+  const expenses = useSelector((state) =>
+    (groupId ? state.expense.groupExpenses[groupId] : state.expense.personalExpenses) || EMPTY_LIST
+  );
+  const listLoaded = useSelector((state) => !!groupId && !!state.expense.groupExpenses[groupId]);
+  const balanceStatus = useSelector((state) => (groupId ? state.balance.byGroup[groupId]?.status : null));
 
   const group = groups.find((g) => String(g._id) === String(groupId));
 
@@ -72,6 +74,8 @@ export const ExpenseContainer = () => {
   const [isMobileDetailOpen, setIsMobileDetailOpen] = useState(false);
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
   const [isSettleOpen, setIsSettleOpen] = useState(false);
+  // Pre-filled From/To when Settle is opened from a suggested payment.
+  const [settleDefaults, setSettleDefaults] = useState(null);
   const [fullReceiptUrl, setFullReceiptUrl] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -88,6 +92,25 @@ export const ExpenseContainer = () => {
     const interval = setInterval(() => fetchExpenses(true), 15000);
     return () => clearInterval(interval);
   }, [groupId, dispatch]);
+
+  // Balances are reloaded only when the group's list actually changed (the
+  // 15 s poll found something new), not on every poll. The user's own
+  // changes are covered by redux/balanceListeners.js; a refresh already in
+  // flight is not repeated.
+  const listSignature = useMemo(() => {
+    if (!groupId) return null;
+    let latest = '';
+    for (const e of expenses) {
+      const stamp = `${e?.updatedAt || ''}|${e?._id || ''}`;
+      if (stamp > latest) latest = stamp;
+    }
+    return `${expenses.length}:${latest}`;
+  }, [groupId, expenses]);
+  useEffect(() => {
+    if (!groupId || !listLoaded || balanceStatus === 'loading') return;
+    dispatch(fetchGroupBalances({ groupId, isBackground: true }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dispatch, groupId, listLoaded, listSignature]);
 
   // Always read the selected expense from the store so the detail pane shows
   // the latest version after an edit and disappears after a delete.
@@ -575,6 +598,17 @@ export const ExpenseContainer = () => {
         </Button>
       </div>
 
+      {groupId && (
+        <GroupBalancesPanel
+          groupId={groupId}
+          onSettle={(fromKey, toKey) => {
+            setSettlementToEdit(null);
+            setSettleDefaults({ fromKey, toKey });
+            setIsSettleOpen(true);
+          }}
+        />
+      )}
+
       {/* Total Period Spend Card */}
       <Card className="p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-8 border-l-4 border-l-[var(--brand)] shadow-[var(--shadow-3d)]">
         <div>
@@ -786,8 +820,11 @@ export const ExpenseContainer = () => {
           onClose={() => {
             setIsSettleOpen(false);
             setSettlementToEdit(null);
+            setSettleDefaults(null);
           }}
           groupId={groupId}
+          defaultFromKey={settleDefaults?.fromKey}
+          defaultToKey={settleDefaults?.toKey}
           expenseToEdit={settlementToEdit || undefined}
         />
       )}

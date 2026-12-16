@@ -4,8 +4,10 @@ import { useNavigate } from 'react-router-dom';
 import { getAllGroup } from '../../../redux/groupSlice';
 import { getExpenses, deleteExpense } from '../../../redux/expenseSlice';
 import { formatMoney, CATEGORY_COLORS, formatRelativeDate } from '../../../helpers/formatters';
-import { calculateUserBalances } from '../../../helpers/balanceCalculator';
-import { userKey, pairwiseOwed } from '../../../helpers/expenseParties';
+import { calculatePersonalMonthSpend } from '../../../helpers/balanceCalculator';
+import { userKey } from '../../../helpers/expenseParties';
+import { fetchBalanceSummary, toMonthKey } from '../../../redux/balanceSlice';
+import PartyBalanceList from '../../Common/Balances/PartyBalanceList';
 import Card from '../../Common/Primitives/Card';
 import Button from '../../Common/Primitives/Button';
 import Badge from '../../Common/Primitives/Badge';
@@ -31,7 +33,8 @@ export const Dashboard = () => {
 
   const { user } = useSelector((state) => state.auth);
   const { groups = [], groupLoading } = useSelector((state) => state.group);
-  const { personalExpenses = [], groupExpenses = {}, expenseLoading } = useSelector((state) => state.expense);
+  const { personalExpenses = [], expenseLoading } = useSelector((state) => state.expense);
+  const summary = useSelector((state) => state.balance.summary);
 
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
   const [isLendBorrowOpen, setIsLendBorrowOpen] = useState(false);
@@ -39,16 +42,23 @@ export const Dashboard = () => {
   const [selectedGroupId, setSelectedGroupId] = useState(null);
   const [settleModalData, setSettleModalData] = useState(CLOSED_SETTLE);
 
-  // Open Settle Up preselecting the direction from the all-time pairwise balance:
-  // if I owe them, I pay them; if they owe me, they pay me.
+  // Server balances per group (all-time), keyed by group id.
+  const balanceByGroup = useMemo(() => {
+    const map = {};
+    (summary.data?.groups || []).forEach((g) => { map[g.groupId] = g; });
+    return map;
+  }, [summary.data]);
+
+  // Open Settle Up with someone: if a suggested payment says they pay me,
+  // they are "From"; otherwise I pay them.
   const openSettleWith = (groupId, otherKey) => {
     const myKey = userKey(user?._id);
     if (!otherKey || !myKey || otherKey === myKey) {
       setSettleModalData({ isOpen: true, groupId, fromKey: null, toKey: null });
       return;
     }
-    const iOwe = pairwiseOwed(groupExpenses[groupId] || [], myKey, otherKey);
-    const theyPayMe = iOwe < 0;
+    const owedToMe = balanceByGroup[groupId]?.me?.owed || [];
+    const theyPayMe = owedToMe.some((t) => t.from === otherKey);
     setSettleModalData({
       isOpen: true,
       groupId,
@@ -66,21 +76,20 @@ export const Dashboard = () => {
     dispatch(getExpenses());
   }, [dispatch]);
 
+  // All-time balances for every group plus group spending for the selected
+  // month, in one request. Later month changes reload quietly.
+  const monthKey = toMonthKey(selectedMonth, selectedYear);
+  const hasSummary = !!summary.data;
   useEffect(() => {
-    if (groups.length > 0) {
-      groups.forEach((g) => dispatch(getExpenses(g._id)));
-    }
-  }, [dispatch, groups]);
+    dispatch(fetchBalanceSummary({ month: monthKey, isBackground: hasSummary }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dispatch, monthKey]);
 
-  // Compute live month-wise net financial balances
-  const { youAreOwedTotal, youOweTotal, monthlySpent, groupBalancesMap } = calculateUserBalances(
-    groups,
-    groupExpenses,
-    personalExpenses,
-    user?._id,
-    selectedMonth,
-    selectedYear
-  );
+  const youAreOwedTotal = summary.data?.totals?.youAreOwed || 0;
+  const youOweTotal = summary.data?.totals?.youOwe || 0;
+  const personalMonthSpent = calculatePersonalMonthSpend(personalExpenses, selectedMonth, selectedYear);
+  const groupMonthShare = summary.month === monthKey ? summary.data?.monthTotals?.groupShare || 0 : 0;
+  const monthlySpent = personalMonthSpent + groupMonthShare;
 
   // Top-3 category breakdown for personal spending in selected month
   const getPersonalCategoryBreakdown = () => {
@@ -240,7 +249,7 @@ export const Dashboard = () => {
             Dashboard
           </h2>
           <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-            Month-wise financial summary & group balances
+            All-time group balances & monthly spending
           </p>
         </div>
 
@@ -318,7 +327,7 @@ export const Dashboard = () => {
                 {formatMoney(youAreOwedTotal)}
               </div>
               <span className="text-[11px] font-medium text-[var(--text-muted)] mt-1 block truncate">
-                Overall total balance to receive
+                All-time, across your groups
               </span>
             </div>
             <div className="w-11 h-11 rounded-xl bg-emerald-500/10 text-[var(--positive)] flex items-center justify-center shrink-0">
@@ -338,7 +347,7 @@ export const Dashboard = () => {
                 {formatMoney(youOweTotal)}
               </div>
               <span className="text-[11px] font-medium text-[var(--text-muted)] mt-1 block truncate">
-                Overall total balance to pay
+                All-time, across your groups
               </span>
             </div>
             <div className="w-11 h-11 rounded-xl bg-rose-500/10 text-[var(--negative)] flex items-center justify-center shrink-0">
@@ -401,8 +410,8 @@ export const Dashboard = () => {
             ) : (
               <div className={`grid grid-cols-1 ${groups.length > 1 ? 'sm:grid-cols-2' : ''} gap-4`}>
                 {groups.map((group) => {
-                  const gData = groupBalancesMap[group._id] || { netBalance: 0, memberBalances: [] };
-                  const net = gData.netBalance;
+                  const gData = balanceByGroup[group._id];
+                  const net = gData?.myNet || 0;
                   const allMembers = (group.members || []).concat(group.dummyMembers || []);
 
                   return (
@@ -445,46 +454,14 @@ export const Dashboard = () => {
 
                         {/* Per-Person Balance Breakdown List */}
                         <div className="my-3 space-y-1.5 bg-[var(--surface-2)] p-3 rounded-xl border border-[var(--border)] text-xs">
-                          {gData.memberBalances.length === 0 ? (
-                            <span className="text-[var(--text-muted)] block text-center py-1">No active balance</span>
+                          {!gData ? (
+                            <span className="text-[var(--text-muted)] block text-center py-1">Loading balances…</span>
                           ) : (
-                            gData.memberBalances.slice(0, 3).map((mb, i) => (
-                              <div key={mb.key || i} className="flex justify-between items-center gap-2 py-1 border-b border-[var(--border)]/40 last:border-none">
-                                <div>
-                                  <span className="text-[var(--text-primary)] font-medium block truncate max-w-[130px]">
-                                    {mb.member.firstName} {mb.member.lastName || ''}
-                                  </span>
-                                  <span className="text-[10px] text-[var(--text-muted)] block">
-                                    Spent in {MONTHS[selectedMonth]}: {formatMoney(mb.totalSpent)}
-                                  </span>
-                                </div>
-                                <div className="flex flex-col items-end shrink-0">
-                                  <span
-                                    className={`font-semibold tabular-nums text-right ${mb.amount > 0 ? 'text-[var(--positive)]' : mb.amount < 0 ? 'text-[var(--negative)]' : 'text-[var(--text-muted)]'
-                                      }`}
-                                  >
-                                    {mb.amount > 0
-                                      ? `will get ${formatMoney(mb.amount)}`
-                                      : mb.amount < 0
-                                        ? `has to give ${formatMoney(Math.abs(mb.amount))}`
-                                        : 'All clear'}
-                                  </span>
-                                  {!mb.isCurrentUser && mb.key && (
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        openSettleWith(group._id, mb.key);
-                                      }}
-                                      className="text-[10px] font-semibold text-[var(--brand)] hover:underline mt-0.5"
-                                      aria-label={`Settle with ${mb.member.firstName || 'member'}`}
-                                    >
-                                      Settle
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            ))
+                            <PartyBalanceList
+                              parties={gData.parties}
+                              monthLabel={summary.month === monthKey ? MONTHS[selectedMonth] : null}
+                              onSettle={(key) => openSettleWith(group._id, key)}
+                            />
                           )}
                         </div>
                       </div>
@@ -535,22 +512,7 @@ export const Dashboard = () => {
                     Total personal spent
                   </span>
                   <span className="text-2xl font-bold text-[var(--text-primary)] tabular-nums">
-                    {formatMoney(
-                      personalExpenses.reduce((acc, curr) => {
-                        if (!curr.date || curr.isDeleted) return acc;
-                        const isLendCategory = curr.category === 'lentMoney' || curr.category === 'borrowedMoney';
-                        const isLendText =
-                          (curr.description || '').toLowerCase().includes('lent') ||
-                          (curr.description || '').toLowerCase().includes('borrowed');
-                        if (isLendCategory || isLendText) return acc;
-
-                        const d = new Date(curr.date);
-                        if (d.getMonth() === selectedMonth && d.getFullYear() === selectedYear) {
-                          return acc + Number(curr.amount || 0);
-                        }
-                        return acc;
-                      }, 0)
-                    )}
+                    {formatMoney(personalMonthSpent)}
                   </span>
                 </div>
                 <span className="text-[11px] text-[var(--brand)] font-semibold">

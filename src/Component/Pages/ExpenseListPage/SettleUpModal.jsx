@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { addExpense, editExpense, getExpenses } from '../../../redux/expenseSlice';
+import { fetchGroupBalances, selectSummaryGroup } from '../../../redux/balanceSlice';
 import { formatMoney } from '../../../helpers/formatters';
 import {
   userKey,
   memberKey,
   partyPayloadFromKey,
-  pairwiseOwed,
   getPayer,
   getSettlementTo,
 } from '../../../helpers/expenseParties';
@@ -47,23 +47,35 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
 
   const groups = useSelector((state) => state.group.groups) || EMPTY;
   const user = useSelector((state) => state.auth.user);
-  const groupExpensesRaw = useSelector((state) => state.expense.groupExpenses?.[groupId]);
-  const groupExpenses = groupExpensesRaw || EMPTY;
+  const hasGroupList = useSelector((state) => !!state.expense.groupExpenses?.[groupId]);
+  const cachedGroup = useSelector((state) => state.balance.byGroup[groupId]);
+  const summaryGroup = useSelector((state) => selectSummaryGroup(state, groupId));
+  // Server balances for this group: the group's own entry, else the summary's.
+  const view = cachedGroup?.data || summaryGroup;
 
   const group = groups.find((g) => String(g._id) === String(groupId));
   const meKey = userKey(user?._id ? String(user._id) : null);
   const isEdit = !!expenseToEdit;
 
-  // Party options: members + guests, plus any former parties on the edited row.
+  // Always load fresh balances for this group when the dialog opens.
+  useEffect(() => {
+    dispatch(fetchGroupBalances({ groupId, month: cachedGroup?.month || null, isBackground: true }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dispatch, groupId]);
+
+  // Party options: current members + guests (people who can't be settled
+  // with in the app are left out), plus any former parties on the edited row.
   const parties = useMemo(() => {
+    const unsettleable = new Set((view?.parties || []).filter((p) => !p.settleable).map((p) => p.key));
     const list = [];
     const seen = new Set();
-    const push = (key, label) => {
-      if (!key || seen.has(key)) return;
+    const push = (key, label, force = false) => {
+      if (!key || seen.has(key) || (!force && unsettleable.has(key))) return;
       seen.add(key);
       list.push({ key, label });
     };
     for (const m of group?.members || []) {
+      if (!m) continue;
       const key = memberKey(m);
       const name = `${m.firstName || ''} ${m.lastName || ''}`.trim() || 'Member';
       push(key, key === meKey ? 'You' : name);
@@ -75,13 +87,17 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
       for (const p of [getPayer(expenseToEdit), getSettlementTo(expenseToEdit)]) {
         if (!p?.key) continue;
         const base = p.key === meKey ? 'You' : p.isGuest ? `${p.name} (Guest)` : p.name;
-        push(p.key, p.isFormer ? `${base} (former)` : base);
+        push(p.key, p.isFormer ? `${base} (former)` : base, true);
       }
     }
     return list;
-  }, [group, meKey, expenseToEdit]);
+  }, [group, meKey, expenseToEdit, view]);
 
   const labelFor = (key) => parties.find((p) => p.key === key)?.label || 'Someone';
+
+  // Suggested payments from the server (fewest payments that settle the group).
+  const simplified = view?.simplified || EMPTY;
+  const suggestedFor = (from, to) => simplified.find((t) => t.from === from && t.to === to)?.amount || 0;
 
   // Initial direction.
   const initial = useMemo(() => {
@@ -89,35 +105,31 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
       return { from: getPayer(expenseToEdit)?.key || '', to: getSettlementTo(expenseToEdit)?.key || '' };
     }
     const others = parties.filter((p) => p.key !== meKey);
-    // Counterpart with the largest all-time pairwise balance with me.
-    const pickCounterpart = () => {
-      let best = null;
-      for (const p of others) {
-        const owedToMe = pairwiseOwed(groupExpenses, p.key, meKey);
-        if (!best || Math.abs(owedToMe) > Math.abs(best.owedToMe)) best = { key: p.key, owedToMe };
-      }
-      return best;
-    };
     if (defaultFromKey && defaultToKey) return { from: defaultFromKey, to: defaultToKey };
-    if (defaultFromKey) {
-      const to = defaultFromKey !== meKey ? meKey : pickCounterpart()?.key;
-      return { from: defaultFromKey, to: to || '' };
-    }
-    if (defaultToKey) {
-      const from = defaultToKey !== meKey ? meKey : pickCounterpart()?.key;
-      return { from: from || '', to: defaultToKey };
-    }
-    const best = pickCounterpart();
-    if (!best) return { from: meKey || '', to: '' };
-    // Whoever owes pays: if they owe me, they are "From".
-    return best.owedToMe > 0 ? { from: best.key, to: meKey } : { from: meKey, to: best.key };
-  }, [expenseToEdit, parties, meKey, groupExpenses, defaultFromKey, defaultToKey]);
+    // With one side given, pair it with me if possible, else with its
+    // suggested counterpart.
+    const counterpart = (key, side) => {
+      if (key !== meKey) return meKey;
+      const t = simplified.find((x) => x[side] === key);
+      return t ? t[side === 'from' ? 'to' : 'from'] : others[0]?.key || '';
+    };
+    if (defaultFromKey) return { from: defaultFromKey, to: counterpart(defaultFromKey, 'from') || '' };
+    if (defaultToKey) return { from: counterpart(defaultToKey, 'to') || '', to: defaultToKey };
+    // The largest suggested payment involving me, else the first suggestion,
+    // else I pay the first other person.
+    const mine = simplified
+      .filter((t) => t.from === meKey || t.to === meKey)
+      .sort((a, b) => b.amount - a.amount)[0];
+    const pick = mine || simplified[0];
+    if (pick) return { from: pick.from, to: pick.to };
+    return { from: meKey || '', to: others[0]?.key || '' };
+  }, [expenseToEdit, parties, meKey, simplified, defaultFromKey, defaultToKey]);
 
   const [fromKey, setFromKey] = useState(initial.from);
   const [toKey, setToKey] = useState(initial.to);
   // Until the user picks people themselves, follow the computed default, so a
-  // modal opened before the group's expenses loaded still gets the right
-  // direction once they arrive.
+  // modal opened before the balances loaded still gets the right direction
+  // once they arrive.
   const [touched, setTouched] = useState(false);
   useEffect(() => {
     if (touched) return;
@@ -131,14 +143,8 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
   const [success, setSuccess] = useState(null);
   const [error, setError] = useState('');
 
-  // Make sure balances are available for the suggestion.
-  useEffect(() => {
-    if (!groupExpensesRaw) dispatch(getExpenses({ groupId, isBackground: true }));
-  }, [dispatch, groupId, groupExpensesRaw]);
-
   const sameParty = !!fromKey && fromKey === toKey;
-  const owed = fromKey && toKey && !sameParty ? pairwiseOwed(groupExpenses, fromKey, toKey) : 0;
-  const suggestion = owed > 0 ? owed : 0;
+  const suggestion = fromKey && toKey && !sameParty ? suggestedFor(fromKey, toKey) : 0;
 
   const amount = isEdit
     ? String(expenseToEdit.amount ?? '')
@@ -148,16 +154,28 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
         ? String(suggestion)
         : '';
 
-  // "Bob owes you ₹350" / "You owe Bob ₹350" / "All settled between you".
-  const balanceLine = (() => {
-    if (!fromKey || !toKey || sameParty) return '';
-    if (Math.abs(owed) < 0.005) return 'All settled between you';
-    const [debtor, creditor] = owed > 0 ? [fromKey, toKey] : [toKey, fromKey];
-    const d = labelFor(debtor);
-    const c = labelFor(creditor);
-    if (debtor === meKey) return `You owe ${c} ${money(Math.abs(owed))}`;
-    if (creditor === meKey) return `${d} owes you ${money(Math.abs(owed))}`;
-    return `${d} owes ${c} ${money(Math.abs(owed))}`;
+  // Hint for the chosen pair: the suggested amount, or that none is suggested.
+  const pairLine = (() => {
+    if (isEdit || !fromKey || !toKey || sameParty || !view) return '';
+    if (suggestion > 0) {
+      const verb = fromKey === meKey ? "pay" : "pays";
+      return `Suggested: ${labelFor(fromKey)} ${verb} ${labelFor(toKey)} ${money(suggestion)}`;
+    }
+    return 'No suggested payment between them';
+  })();
+
+  // My position in this group, from the suggested payments.
+  const myLine = (() => {
+    if (!view) return '';
+    const owes = view.me?.owes || EMPTY;
+    const owed = view.me?.owed || EMPTY;
+    if (!owes.length && !owed.length) return "You're all settled in this group";
+    const parts = [
+      ...owes.map((t) => `you pay ${labelFor(t.to)} ${money(t.amount)}`),
+      ...owed.map((t) => `${labelFor(t.from)} pays you ${money(t.amount)}`),
+    ];
+    const text = parts.join(', ');
+    return text.charAt(0).toUpperCase() + text.slice(1);
   })();
 
   // The side that isn't me (for the quick toggles).
@@ -218,8 +236,9 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
           })
         ).unwrap();
       }
-      // getExpenses has no cache-skip, so this refreshes the group list in the background.
-      dispatch(getExpenses({ groupId, isBackground: true }));
+      // Balances refresh by themselves (redux/balanceListeners.js). The group's
+      // expense list is refreshed only if it is loaded.
+      if (hasGroupList) dispatch(getExpenses({ groupId, isBackground: true }));
       setIsSubmitting(false);
       setSuccess({ from: labelFor(fromKey), to: labelFor(toKey), amount: numericAmount });
       setTimeout(() => {
@@ -365,8 +384,12 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
                   <FaArrowRight className="text-[var(--brand)] w-4 h-4" />
                   <span>{labelFor(toKey)}</span>
                 </div>
-                {balanceLine && <p className="text-xs text-[var(--text-secondary)]">{balanceLine}</p>}
+                {pairLine && <p className="text-xs text-[var(--text-secondary)]">{pairLine}</p>}
               </div>
+            )}
+
+            {!isEdit && myLine && (
+              <p className="text-xs text-[var(--text-secondary)] text-center">{myLine}</p>
             )}
 
             {/* Amount */}

@@ -83,34 +83,11 @@ export const canModifyExpense = (expense, group, currentUserId) => {
   return idOf(group?.createdBy) === me && !addedActive && !payerActive;
 };
 
-// All-time net balance per party from a group's expenses (settlements included).
-// Positive = the group owes them; negative = they owe. Returns Map<key, number>.
-export const computeAllTimeNet = (expenses = []) => {
-  const net = new Map();
-  const add = (key, amt) => key && net.set(key, (net.get(key) || 0) + amt);
-  for (const e of expenses) {
-    if (!e || e.isDeleted) continue;
-    const splits = e.splitInfo?.splits || [];
-    if (!splits.length) continue; // incomplete row: skip rather than guess
-    add(getPayerKey(e), Number(e.amount) || 0);
-    for (const s of splits) add(splitKey(s), -(Number(s.splittedAmount) || 0));
-  }
-  return net;
-};
-
-// All-time amount `fromKey` owes `toKey` directly (pairwise, from expenses each
-// paid for the other plus settlements between them). Positive = from owes to.
-export const pairwiseOwed = (expenses = [], fromKey, toKey) => {
-  let owed = 0;
-  for (const e of expenses) {
-    if (!e || e.isDeleted) continue;
-    const payer = getPayerKey(e);
-    for (const s of e.splitInfo?.splits || []) {
-      const k = splitKey(s);
-      const amt = Number(s.splittedAmount) || 0;
-      if (payer === toKey && k === fromKey) owed += amt; // to paid for from
-      if (payer === fromKey && k === toKey) owed -= amt; // from paid for to
-    }
-  }
-  return Math.round(owed * 100) / 100;
+// Display label for a party from the server's balance view
+// (server/src/utils/balanceView.js), e.g. "You", "Bob", "Guesty (Guest)".
+export const partyDisplayName = (p) => {
+  if (!p) return 'Someone';
+  if (p.isMe) return 'You';
+  if (p.isGuest) return `${p.name} (Guest)`;
+  return p.name;
 };
