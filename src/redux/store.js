@@ -4,6 +4,8 @@ import groupReducer from './groupSlice';
 import expenseReducer from './expenseSlice';
 import requestReducer from './requestSlice';
 import messageReducer from './messageSlice'
+import balanceReducer from './balanceSlice';
+import { balanceListener } from './balanceListeners';
 
 export const store = configureStore({
     reducer: {
@@ -11,7 +13,8 @@ export const store = configureStore({
         group: groupReducer,
         expense: expenseReducer,
         request: requestReducer,
-        message: messageReducer
+        message: messageReducer,
+        balance: balanceReducer,
     },
-
+    middleware: (getDefaultMiddleware) => getDefaultMiddleware().prepend(balanceListener.middleware),
 });
