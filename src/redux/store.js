@@ -5,6 +5,7 @@ import expenseReducer from './expenseSlice';
 import requestReducer from './requestSlice';
 import messageReducer from './messageSlice'
 import balanceReducer from './balanceSlice';
+import lendBorrowReducer from './lendBorrowSlice';
 import { balanceListener } from './balanceListeners';
 
 export const store = configureStore({
@@ -15,6 +16,7 @@ export const store = configureStore({
         request: requestReducer,
         message: messageReducer,
         balance: balanceReducer,
+        lendBorrow: lendBorrowReducer,
     },
     middleware: (getDefaultMiddleware) => getDefaultMiddleware().prepend(balanceListener.middleware),
 });

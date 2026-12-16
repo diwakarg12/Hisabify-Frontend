@@ -5,6 +5,8 @@ import { getAllGroup } from '../../../redux/groupSlice';
 import { getExpenses, deleteExpense } from '../../../redux/expenseSlice';
 import { formatMoney, CATEGORY_COLORS, formatRelativeDate } from '../../../helpers/formatters';
 import { calculatePersonalMonthSpend } from '../../../helpers/balanceCalculator';
+import { isLegacyLendBorrow, summarizeContacts } from '../../../helpers/lendBorrow';
+import { fetchLendBorrow } from '../../../redux/lendBorrowSlice';
 import { userKey } from '../../../helpers/expenseParties';
 import { fetchBalanceSummary, toMonthKey } from '../../../redux/balanceSlice';
 import PartyBalanceList from '../../Common/Balances/PartyBalanceList';
@@ -97,12 +99,7 @@ export const Dashboard = () => {
     let totalPersonalAmount = 0;
 
     personalExpenses.forEach((exp) => {
-      if (!exp.date || exp.isDeleted) return;
-      const isLendCategory = exp.category === 'lentMoney' || exp.category === 'borrowedMoney';
-      const isLendText =
-        (exp.description || '').toLowerCase().includes('lent') ||
-        (exp.description || '').toLowerCase().includes('borrowed');
-      if (isLendCategory || isLendText) return;
+      if (!exp.date || exp.isDeleted || isLegacyLendBorrow(exp)) return;
 
       const d = new Date(exp.date);
       if (d.getMonth() === selectedMonth && d.getFullYear() === selectedYear) {
@@ -126,100 +123,32 @@ export const Dashboard = () => {
     return sorted.slice(0, 3);
   };
 
-  // Clean parser for Person Name and Note/Description
-  const parseLendBorrowRecord = (rec) => {
-    const isLent =
-      rec.category === 'lentMoney' ||
-      (rec.description || '').toLowerCase().includes('lent');
-    let raw = rec.description || '';
-    raw = raw.replace(/^Lent to\s+/i, '').replace(/^Borrowed from\s+/i, '').replace(/^Lent\s+/i, '').replace(/^Borrowed\s+/i, '');
+  // Lend & Borrow records (shared, private and old ones), from my side.
+  const lendBorrowRecords = useSelector((state) => state.lendBorrow.records);
+  useEffect(() => {
+    dispatch(fetchLendBorrow({ isBackground: true }));
+  }, [dispatch]);
 
-    let personName = raw;
-    let note = '';
-
-    if (raw.includes(' (')) {
-      const parts = raw.split(' (');
-      personName = parts[0];
-      note = parts.slice(1).join(' (').replace(/\)$/, '');
-    } else if (raw.includes(' - ')) {
-      const parts = raw.split(' - ');
-      personName = parts[0];
-      note = parts.slice(1).join(' - ');
-    }
-
-    return { isLent, personName: personName.trim() || 'Person', note: note.trim() };
-  };
-
-  // Retrieve ALL active lending & borrowing records (sorted newest first)
-  const lendBorrowRecords = personalExpenses
-    .filter((exp) => {
-      if (!exp || exp.isDeleted) return false;
-      const isLendCategory = exp.category === 'lentMoney' || exp.category === 'borrowedMoney';
-      const isLendText =
-        (exp.description || '').toLowerCase().includes('lent') ||
-        (exp.description || '').toLowerCase().includes('borrowed');
-      return isLendCategory || isLendText;
-    })
-    .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-
-  // Aggregate by contact and compute Top 2-3 people by maximum pending amount
+  // Top 2-3 people by pending amount, plus overall totals.
   const { topLendBorrowContacts, totalReceivable, totalPayable, totalContactsCount } = useMemo(() => {
-    const map = {};
+    const { list, totalYouWillGet, totalYouWillGive } = summarizeContacts(lendBorrowRecords);
+    const contacts = list.map((c) => ({ ...c, entriesCount: c.transactions.length }));
 
-    lendBorrowRecords.forEach((rec) => {
-      const { isLent, personName } = parseLendBorrowRecord(rec);
-      const key = personName.trim().toLowerCase();
-
-      if (!map[key]) {
-        map[key] = {
-          key,
-          name: personName,
-          lentTotal: 0,
-          borrowedTotal: 0,
-          netBalance: 0,
-          lastDate: rec.date || rec.createdAt || 0,
-          entriesCount: 0,
-        };
-      }
-
-      const amt = Number(rec.amount || 0);
-      if (isLent) {
-        map[key].lentTotal += amt;
-      } else {
-        map[key].borrowedTotal += amt;
-      }
-      map[key].entriesCount += 1;
-
-      const recTime = new Date(rec.date || rec.createdAt || 0).getTime();
-      const lastTime = new Date(map[key].lastDate).getTime();
-      if (recTime > lastTime) {
-        map[key].lastDate = rec.date || rec.createdAt;
-      }
-    });
-
-    let recSum = 0;
-    let paySum = 0;
-    Object.values(map).forEach((c) => {
-      c.netBalance = c.lentTotal - c.borrowedTotal;
-      if (c.netBalance > 0) recSum += c.netBalance;
-      else if (c.netBalance < 0) paySum += Math.abs(c.netBalance);
-    });
-
-    // Rank contacts: unsettled balances first, sorted by highest absolute amount pending
-    const unsettledContacts = Object.values(map)
+    // Unsettled balances first, by highest absolute amount pending
+    const unsettledContacts = contacts
       .filter((c) => c.netBalance !== 0)
       .sort((a, b) => Math.abs(b.netBalance) - Math.abs(a.netBalance));
 
-    // Pick top 2-3 people with max amount (fallback to top volume if all settled)
+    // Fall back to top volume if everything is settled
     const topContacts = unsettledContacts.length > 0
       ? unsettledContacts.slice(0, 3)
-      : Object.values(map).sort((a, b) => (b.lentTotal + b.borrowedTotal) - (a.lentTotal + a.borrowedTotal)).slice(0, 3);
+      : [...contacts].sort((a, b) => (b.lentTotal + b.borrowedTotal) - (a.lentTotal + a.borrowedTotal)).slice(0, 3);
 
     return {
       topLendBorrowContacts: topContacts,
-      totalReceivable: recSum,
-      totalPayable: paySum,
-      totalContactsCount: Object.keys(map).length,
+      totalReceivable: totalYouWillGet,
+      totalPayable: totalYouWillGive,
+      totalContactsCount: contacts.length,
     };
   }, [lendBorrowRecords]);
 

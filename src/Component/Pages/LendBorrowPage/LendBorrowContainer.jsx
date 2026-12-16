@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { getExpenses, deleteExpense } from '../../../redux/expenseSlice';
+import { fetchLendBorrow, deleteLendBorrow } from '../../../redux/lendBorrowSlice';
+import { summarizeContacts, contactKeyFromParam, whatsappUrl } from '../../../helpers/lendBorrow';
 import {
   formatMoney,
   formatOkCreditDate,
@@ -26,6 +27,8 @@ import {
   FaCheck,
   FaShareAlt,
   FaTimes,
+  FaUserCheck,
+  FaExchangeAlt,
 } from 'react-icons/fa';
 
 export const LendBorrowContainer = () => {
@@ -35,12 +38,11 @@ export const LendBorrowContainer = () => {
   const confirm = useConfirm();
   const transactionsContainerRef = useRef(null);
 
-  const { personalExpenses = [] } = useSelector((state) => state.expense);
-  const { user } = useSelector((state) => state.auth);
+  const records = useSelector((state) => state.lendBorrow.records);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalType, setModalType] = useState('lent');
-  const [modalPersonName, setModalPersonName] = useState('');
+  const [modalContact, setModalContact] = useState(null);
   const [recordToEdit, setRecordToEdit] = useState(null);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -51,7 +53,7 @@ export const LendBorrowContainer = () => {
   const [isStatementOpen, setIsStatementOpen] = useState(false);
 
   useEffect(() => {
-    dispatch(getExpenses({ groupId: null }));
+    dispatch(fetchLendBorrow());
   }, [dispatch]);
 
   // Lock outer main scroll container when inside transaction detail page so ONLY transactions can scroll
@@ -79,143 +81,11 @@ export const LendBorrowContainer = () => {
     };
   }, [selectedPersonKey]);
 
-  // Robust parser for Person Name, Note & Transaction Type
-  const parseLendBorrowRecord = (rec) => {
-    const desc = rec.description || '';
-    const lowerDesc = desc.toLowerCase();
-    const isLent =
-      rec.category === 'lentMoney' ||
-      lowerDesc.startsWith('lent') ||
-      lowerDesc.includes('lent to');
-
-    let raw = desc
-      .replace(/^Lent to\s+/i, '')
-      .replace(/^Borrowed from\s+/i, '')
-      .replace(/^Lent\s+/i, '')
-      .replace(/^Borrowed\s+/i, '')
-      .trim();
-
-    let personName = raw;
-    let note = '';
-
-    if (raw.includes(' (')) {
-      const parts = raw.split(' (');
-      personName = parts[0];
-      note = parts.slice(1).join(' (').replace(/\)$/, '');
-    } else if (raw.includes(' - ')) {
-      const parts = raw.split(' - ');
-      personName = parts[0];
-      note = parts.slice(1).join(' - ');
-    }
-
-    if (!personName || !personName.trim()) {
-      personName = 'General Contact';
-    }
-
-    return {
-      isLent,
-      personName: personName.trim(),
-      note: note.trim(),
-    };
-  };
-
-  // Filter personal expenses for lend & borrow entries
-  const lendBorrowRecords = useMemo(() => {
-    return personalExpenses.filter((exp) => {
-      if (!exp || exp.isDeleted) return false;
-      const isLendCategory = exp.category === 'lentMoney' || exp.category === 'borrowedMoney';
-      const isLendText =
-        (exp.description || '').toLowerCase().includes('lent') ||
-        (exp.description || '').toLowerCase().includes('borrowed');
-      return isLendCategory || isLendText;
-    });
-  }, [personalExpenses]);
-
-  // Group entries by contact & calculate total gave, total took, net balance & running balance
-  const contactsMap = useMemo(() => {
-    const map = {};
-
-    lendBorrowRecords.forEach((rec) => {
-      const { isLent, personName, note } = parseLendBorrowRecord(rec);
-      const key = personName.toLowerCase().trim();
-
-      if (!map[key]) {
-        map[key] = {
-          key,
-          name: personName,
-          lentTotal: 0,
-          borrowedTotal: 0,
-          netBalance: 0,
-          lastDate: rec.date || rec.createdAt || 0,
-          transactions: [],
-        };
-      }
-
-      const amt = Number(rec.amount || 0);
-      if (isLent) {
-        map[key].lentTotal += amt;
-      } else {
-        map[key].borrowedTotal += amt;
-      }
-
-      map[key].transactions.push({
-        ...rec,
-        parsedIsLent: isLent,
-        parsedNote: note,
-      });
-
-      const recTime = new Date(rec.date || rec.createdAt || 0).getTime();
-      const lastTime = new Date(map[key].lastDate).getTime();
-      if (recTime > lastTime) {
-        map[key].lastDate = rec.date || rec.createdAt;
-      }
-    });
-
-    // Sort chronologically ascending from top to bottom by lend or borrow date
-    Object.values(map).forEach((contact) => {
-      contact.netBalance = contact.lentTotal - contact.borrowedTotal;
-
-      contact.transactions.sort((a, b) => {
-        const timeA = new Date(a.date || a.createdAt || 0).getTime();
-        const timeB = new Date(b.date || b.createdAt || 0).getTime();
-        if (timeA !== timeB) return timeA - timeB;
-        const createdA = new Date(a.createdAt || 0).getTime();
-        const createdB = new Date(b.createdAt || 0).getTime();
-        return createdA - createdB;
-      });
-
-      let currBalance = 0;
-      contact.transactions.forEach((tx) => {
-        const amt = Number(tx.amount || 0);
-        if (tx.parsedIsLent) {
-          currBalance += amt;
-        } else {
-          currBalance -= amt;
-        }
-        tx.runningBalance = currBalance;
-        if (currBalance > 0) {
-          tx.runningBalanceText = `${formatMoney(currBalance)} Due`;
-        } else if (currBalance < 0) {
-          tx.runningBalanceText = `${formatMoney(Math.abs(currBalance))} Advance`;
-        } else {
-          tx.runningBalanceText = `₹0.00 Settled`;
-        }
-      });
-    });
-
-    return map;
-  }, [lendBorrowRecords]);
-
-  // Overall totals across all contacts
-  const { totalYouWillGet, totalYouWillGive } = useMemo(() => {
-    let getSum = 0;
-    let giveSum = 0;
-    Object.values(contactsMap).forEach((c) => {
-      if (c.netBalance > 0) getSum += c.netBalance;
-      else if (c.netBalance < 0) giveSum += Math.abs(c.netBalance);
-    });
-    return { totalYouWillGet: getSum, totalYouWillGive: giveSum };
-  }, [contactsMap]);
+  // Contacts with totals and running balances (helpers/lendBorrow.js).
+  const { byKey: contactsMap, totalYouWillGet, totalYouWillGive } = useMemo(
+    () => summarizeContacts(records),
+    [records]
+  );
 
   // Filtered contacts list
   const contactsList = useMemo(() => {
@@ -243,7 +113,7 @@ export const LendBorrowContainer = () => {
 
     const rawTarget = contactKeyFromState || contactFromParam;
     if (rawTarget) {
-      const targetKey = rawTarget.trim().toLowerCase();
+      const targetKey = contactKeyFromParam(rawTarget);
       if (contactsMap[targetKey]) {
         setSelectedPersonKey(targetKey);
       }
@@ -258,25 +128,32 @@ export const LendBorrowContainer = () => {
   };
 
   const handleDeleteRecord = async (rec) => {
-    const { personName } = parseLendBorrowRecord(rec);
+    if (rec.canDelete === false) return;
+    const personName = rec.counterparty?.name || 'this person';
     const isConfirmed = await confirm({
       title: 'Delete Record',
-      message: `Delete transaction for '${personName}'? This action cannot be undone.`,
+      message: rec.shared
+        ? `Delete this record with '${personName}'? It is shared, so it is removed for them too, and they are told.`
+        : `Delete transaction for '${personName}'? This action cannot be undone.`,
       confirmText: 'Delete Record',
       cancelText: 'Cancel',
       variant: 'danger',
     });
 
     if (isConfirmed) {
-      await dispatch(deleteExpense({ expenseId: rec._id, isPersonal: true, groupId: null })).unwrap();
-      dispatch(getExpenses({ groupId: null }));
+      try {
+        await dispatch(deleteLendBorrow({ id: rec.id })).unwrap();
+      } catch {
+        // The error was already shown.
+      }
     }
   };
 
-  const openNewTransaction = (type = 'lent', personName = '') => {
+  // contact: { name, userId, phone } to pre-fill, or null for a new person.
+  const openNewTransaction = (type = 'lent', contact = null) => {
     setRecordToEdit(null);
     setModalType(type);
-    setModalPersonName(personName);
+    setModalContact(contact ? { name: contact.name, userId: contact.userId || null, phone: contact.phone || null } : null);
     setIsModalOpen(true);
   };
 
@@ -303,24 +180,25 @@ export const LendBorrowContainer = () => {
     return groups;
   }, [activeContact]);
 
-  // Send WhatsApp Payment Reminder
+  // Send WhatsApp Payment Reminder (exact amount, paise included).
+  const exactMoney = (amt) => formatMoney(amt, 'INR', 'en-IN', !Number.isInteger(Number(amt)));
   const handleWhatsAppRemind = () => {
     if (!activeContact) return;
     const balance = activeContact.netBalance;
     let message = '';
     if (balance > 0) {
-      message = `Hi ${activeContact.name}, your total due balance on Hisabify is ${formatMoney(
+      message = `Hi ${activeContact.name}, your total due balance on Hisabify is ${exactMoney(
         balance
       )}. Please settle it at your earliest convenience. Thank you!`;
     } else if (balance < 0) {
-      message = `Hi ${activeContact.name}, I owe you a balance of ${formatMoney(
+      message = `Hi ${activeContact.name}, I owe you a balance of ${exactMoney(
         Math.abs(balance)
       )}. I will settle it soon. Thank you!`;
     } else {
       message = `Hi ${activeContact.name}, our account balance is completely settled (₹0). Thank you!`;
     }
-    const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
-    window.open(whatsappUrl, '_blank');
+    // To the saved number when there is one; otherwise WhatsApp asks whom to send to.
+    window.open(whatsappUrl(activeContact.phone, message), '_blank', 'noopener');
   };
 
   return (
@@ -419,7 +297,7 @@ export const LendBorrowContainer = () => {
 
             <Button
               variant="primary"
-              onClick={() => openNewTransaction('lent', '')}
+              onClick={() => openNewTransaction('lent', null)}
               icon={FaPlus}
               className="font-bold text-xs h-10 w-full sm:w-auto"
             >
@@ -457,8 +335,16 @@ export const LendBorrowContainer = () => {
                           {contact.name.charAt(0).toUpperCase()}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <h3 className="font-bold text-base text-[var(--text-primary)] group-hover:text-[var(--brand)] transition-colors truncate">
-                            {contact.name}
+                          <h3 className="font-bold text-base text-[var(--text-primary)] group-hover:text-[var(--brand)] transition-colors truncate flex items-center gap-1.5">
+                            <span className="truncate">{contact.name}</span>
+                            {contact.hasAccount && (
+                              <span
+                                className="shrink-0 text-[9px] font-black uppercase tracking-wider text-[var(--positive)] bg-[var(--positive-bg)] border border-[var(--positive)]/30 px-1.5 py-0.5 rounded inline-flex items-center gap-1"
+                                title="On Hisabify: you both see these records"
+                              >
+                                <FaUserCheck className="w-2.5 h-2.5" /> Shared
+                              </span>
+                            )}
                           </h3>
                           <span className="text-[11px] text-[var(--text-muted)] font-medium block truncate">
                             {contact.transactions.length} entry • {formatOkCreditDate(contact.lastDate)}
@@ -545,6 +431,11 @@ export const LendBorrowContainer = () => {
                 <h3 className="font-bold text-base sm:text-lg text-[var(--text-primary)] leading-snug truncate">
                   {activeContact?.name || 'Customer Account'}
                 </h3>
+                {activeContact?.hasAccount && (
+                  <span className="text-[11px] text-[var(--positive)] font-semibold flex items-center gap-1">
+                    <FaUserCheck className="w-3 h-3" /> On Hisabify · you both see these records
+                  </span>
+                )}
               </div>
             </div>
 
@@ -586,11 +477,11 @@ export const LendBorrowContainer = () => {
 
                 {/* Transaction Cards: LEFT = TAKE / GOT, RIGHT = GIVE / GAVE */}
                 {group.items.map((tx) => {
-                  const isLent = tx.parsedIsLent; // true = GIVE (Right), false = TAKE (Left)
+                  const isLent = tx.isLent; // true = GIVE (Right), false = TAKE (Left)
 
                   return (
                     <div
-                      key={tx._id}
+                      key={tx.id}
                       className={`flex flex-col ${
                         isLent ? 'items-end' : 'items-start'
                       } space-y-1 animate-fadeIn`}
@@ -637,13 +528,30 @@ export const LendBorrowContainer = () => {
                         </div>
 
                         {/* Note / Remarks Description */}
-                        {tx.parsedNote && (
+                        {tx.note && (
                           <p className="text-xs text-[var(--text-secondary)] font-medium pt-1.5 mt-1 border-t border-[var(--border)]/40 leading-relaxed">
-                            {tx.parsedNote}
+                            {tx.note}
                           </p>
                         )}
 
+                        {/* Where it came from */}
+                        {(tx.linked || !tx.createdByMe) && (
+                          <div className="flex flex-wrap gap-1 pt-1.5">
+                            {tx.linked && (
+                              <span className="text-[10px] font-bold text-[var(--brand)] bg-[var(--brand-light)] px-1.5 py-0.5 rounded inline-flex items-center gap-1">
+                                <FaExchangeAlt className="w-2.5 h-2.5" /> From settlement · {tx.linked.groupName}
+                              </span>
+                            )}
+                            {!tx.createdByMe && tx.createdByName && (
+                              <span className="text-[10px] font-semibold text-[var(--text-muted)] bg-[var(--surface-2)] px-1.5 py-0.5 rounded">
+                                added by {tx.createdByName}
+                              </span>
+                            )}
+                          </div>
+                        )}
+
                         {/* Floating Action Controls on Hover (Desktop Quick Access) */}
+                        {tx.canEdit !== false && (
                         <div className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-3 right-2 flex items-center gap-1 bg-[var(--surface-1)] border border-[var(--border)] shadow-md rounded-lg p-0.5 z-10">
                           <button
                             onClick={(e) => {
@@ -666,6 +574,7 @@ export const LendBorrowContainer = () => {
                             <FaTrashAlt className="w-3 h-3" />
                           </button>
                         </div>
+                        )}
                       </div>
 
                       {/* Cumulative Running Balance Subtext */}
@@ -681,7 +590,7 @@ export const LendBorrowContainer = () => {
 
           {/* COMPONENT 3: SINGLE FLOATING ACTION BUTTON (STATIONARY AT BOTTOM RIGHT) */}
           <button
-            onClick={() => openNewTransaction('lent', activeContact?.name || '')}
+            onClick={() => openNewTransaction('lent', activeContact)}
             className="absolute bottom-5 right-5 sm:bottom-6 sm:right-6 bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-white shadow-[var(--shadow-floating)] rounded-full px-5 py-3.5 flex items-center gap-2 font-bold text-xs sm:text-sm z-30 transition-all hover:scale-105 active:scale-95 border border-white/20 cursor-pointer"
             title="Add Transaction"
           >
@@ -721,10 +630,10 @@ export const LendBorrowContainer = () => {
               </div>
 
               {activeContact.transactions.map((tx) => (
-                <div key={tx._id} className="grid grid-cols-4 py-1.5 border-b border-[var(--border)]/30 text-[var(--text-primary)]">
+                <div key={tx.id} className="grid grid-cols-4 py-1.5 border-b border-[var(--border)]/30 text-[var(--text-primary)]">
                   <span>{formatOkCreditDate(tx.date || tx.createdAt)}</span>
-                  <span className={tx.parsedIsLent ? 'text-[var(--negative)] font-bold' : 'text-[var(--positive)] font-bold'}>
-                    {tx.parsedIsLent ? 'GIVE' : 'TAKE'}
+                  <span className={tx.isLent ? 'text-[var(--negative)] font-bold' : 'text-[var(--positive)] font-bold'}>
+                    {tx.isLent ? 'GIVE' : 'TAKE'}
                   </span>
                   <span>{formatMoney(tx.amount)}</span>
                   <span className="text-right font-bold">{tx.runningBalanceText}</span>
@@ -752,7 +661,7 @@ export const LendBorrowContainer = () => {
           setRecordToEdit(null);
         }}
         initialType={modalType}
-        initialPersonName={modalPersonName}
+        initialContact={modalContact}
         recordToEdit={recordToEdit}
         onDelete={handleDeleteRecord}
       />

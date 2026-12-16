@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { getExpenses, deleteExpense } from '../../../redux/expenseSlice';
 import { formatMoney, formatSpentDate, toDateInput, formatAddedOnDate, isExpenseUpdated, CATEGORY_COLORS, isCustomCategory, getCategoryColor } from '../../../helpers/formatters';
+import { isLegacyLendBorrow } from '../../../helpers/lendBorrow';
 import Card from '../../Common/Primitives/Card';
 import Button from '../../Common/Primitives/Button';
 import Badge from '../../Common/Primitives/Badge';
@@ -142,13 +143,8 @@ export const ExpenseContainer = () => {
     const list = expenses.filter((item) => {
       if (!item || item.isDeleted) return false;
 
-      // Exclude direct Lend & Borrow records from personal expenses view
-      if (!groupId) {
-        const cat = (item.category || '').toLowerCase();
-        if (cat === 'lentmoney' || cat === 'borrowedmoney' || cat.includes('lent') || cat.includes('borrow')) {
-          return false;
-        }
-      }
+      // Old Lend & Borrow rows are shown on the Lend & Borrow page, not here.
+      if (!groupId && isLegacyLendBorrow(item)) return false;
 
       // Read the month from the YYYY-MM-DD text so no timezone can shift it.
       const ymd = toDateInput(item.date);
@@ -298,6 +294,7 @@ export const ExpenseContainer = () => {
             {settlement ? (
               <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)]">
                 <FaExchangeAlt className="w-2.5 h-2.5" /> Settlement
+                {expense.lendBorrowId && <span className="normal-case tracking-normal font-semibold text-[var(--brand)]">· moved to Lend &amp; Borrow</span>}
               </span>
             ) : (
               <Badge variant="category" categoryName={expense.category}>
@@ -712,7 +709,7 @@ export const ExpenseContainer = () => {
                             {settlement ? (
                               <span className="font-bold uppercase tracking-wider text-[var(--text-secondary)] bg-[var(--surface-2)] px-2 py-0.5 rounded-md border border-[var(--border)] text-[10px] flex items-center gap-1">
                                 <FaExchangeAlt className="w-2.5 h-2.5" />
-                                Settlement
+                                Settlement{item.lendBorrowId ? ' → Lend & Borrow' : ''}
                               </span>
                             ) : isCustom ? (
                               <span className="capitalize font-bold text-teal-800 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/60 px-2 py-0.5 rounded-md border border-teal-300 dark:border-teal-700 text-[11px] flex items-center gap-1 shadow-xs">

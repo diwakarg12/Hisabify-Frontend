@@ -5,11 +5,10 @@
  * (GET /group/balances/summary, see redux/balanceSlice.js).
  */
 
-export const isLendBorrowRecord = (exp) => {
-  const isLendCategory = exp.category === 'lentMoney' || exp.category === 'borrowedMoney';
-  const text = (exp.description || '').toLowerCase();
-  return isLendCategory || text.includes('lent') || text.includes('borrowed');
-};
+import { isLegacyLendBorrow } from './lendBorrow';
+
+// Old lend/borrow rows live in the personal list; they are not spending.
+export const isLendBorrowRecord = isLegacyLendBorrow;
 
 export const calculatePersonalMonthSpend = (
   personalExpenses = [],

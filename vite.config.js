@@ -18,6 +18,12 @@ export default defineConfig({
       '/expense': 'http://localhost:3000',
       '/message': 'http://localhost:3000',
       '/notification': 'http://localhost:3000',
+      // The API and the page share /lend-borrow: page loads (HTML) stay with
+      // Vite, API calls go to the server.
+      '/lend-borrow': {
+        target: 'http://localhost:3000',
+        bypass: (req) => (req.headers.accept || '').includes('text/html') ? req.url : undefined,
+      },
     },
   },
 });
