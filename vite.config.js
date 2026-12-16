@@ -12,7 +12,8 @@ export default defineConfig({
     proxy: {
       '/auth': 'http://localhost:3000',
       '/profile': 'http://localhost:3000',
-      '/group': 'http://localhost:3000',
+      // Regex key: only /group/... API calls, not the /group-expense/:id page.
+      '^/group/': 'http://localhost:3000',
       '/invite': 'http://localhost:3000',
       '/expense': 'http://localhost:3000',
       '/message': 'http://localhost:3000',
