@@ -1,19 +1,23 @@
 import React from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { reviewReceivedRequest } from '../../../redux/requestSlice';
+import { reviewReceivedRequest, selectReceived } from '../../../redux/requestSlice';
 import { getAllGroup } from '../../../redux/groupSlice';
 import RequestTile from './RequestTile';
 import { FaTimes, FaUserPlus } from 'react-icons/fa';
 
 export const RequestDailog = ({ open, onClose }) => {
   const dispatch = useDispatch();
-  const requests = useSelector((store) => store.request.receivedRequest || []);
+  const requests = useSelector(selectReceived);
 
   if (!open) return null;
 
   const handleRequestAction = async (status, requestId, groupId) => {
-    await dispatch(reviewReceivedRequest({ status, requestId, groupId })).unwrap();
-    await dispatch(getAllGroup()).unwrap();
+    try {
+      await dispatch(reviewReceivedRequest({ status, requestId, groupId })).unwrap();
+      if (status === 'accepted') dispatch(getAllGroup());
+    } catch {
+      // toast shown by the thunk
+    }
   };
 
   return (

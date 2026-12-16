@@ -25,6 +25,9 @@ import ResetPassword from "../Component/Common/ResetPassword/ResetPassword";
 const RoutesConfig = () => {
   //#region Component states
   const isAuthenticated = useSelector((store) => store.auth.isAuthenticated);
+  // The login form waits for the first session check, so a logged-in user is
+  // redirected to the dashboard without the form flashing first.
+  const sessionChecking = useSelector((store) => store.auth.sessionStatus === "checking");
   //#endregion
 
   //#region Component hooks
@@ -61,7 +64,11 @@ const RoutesConfig = () => {
     {
       path: "/login",
       element:
-        isAuthenticated ? (
+        sessionChecking ? (
+          <div className="min-h-screen flex items-center justify-center bg-gray-100" aria-label="Loading">
+            <div className="w-8 h-8 rounded-full border-4 border-[#269685]/30 border-t-[#269685] animate-spin" />
+          </div>
+        ) : isAuthenticated ? (
           <Navigate to={"/dashboard"} replace />
         ) : (
           <Loginsignup />

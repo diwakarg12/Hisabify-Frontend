@@ -29,21 +29,25 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import React, { useState, useEffect } from "react";
 import Members from "./Members";
 import { useDispatch, useSelector } from "react-redux";
-import { getSentRequests, sendInvitation, reviewReceivedRequest } from "../../../redux/requestSlice";
-import { searchUser, removeUser, removeDummyUser, getAllGroup } from "../../../redux/groupSlice";
+import { getSentRequests, sendInvitation, reviewReceivedRequest, selectSentForGroup } from "../../../redux/requestSlice";
+import { searchUser, removeUser, addDummyUser, removeDummyUser } from "../../../redux/groupSlice";
 import FullScreenLoader from "../Loader/FullScreenLoader";
-import { useGlobalLoader } from "../Loader/GlobalLoaderContext";
 import { toast } from "react-toastify";
-import { api, showError } from "../../../api/client";
 //#endregion
 
-const Invite = ({ openInvite, handleClose, group }) => {
+const Invite = ({ openInvite, handleClose, groupId }) => {
   //#region Component states
   const dispatch = useDispatch();
   const currentUser = useSelector((state) => state.auth.user);
-  const [pendingInvitation, setPendingInvitation] = useState([]);
-  const [owner, setOwner] = useState(null);
-  
+  // Always the live group from Redux, so removed members and new guests show
+  // at once (the modal used to hold a snapshot taken when it opened).
+  const group = useSelector((state) =>
+    (state.group.groups || []).find((g) => String(g._id) === String(groupId))
+  );
+  const pendingInvitation = useSelector((state) => selectSentForGroup(state, groupId));
+  const owner = group ? String(group.createdBy?._id || group.createdBy) : null;
+  const dummyMembers = group?.dummyMembers || [];
+
   // Search and invite queue states
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
@@ -53,7 +57,6 @@ const Invite = ({ openInvite, handleClose, group }) => {
 
   // Dummy user states
   const [dummyName, setDummyName] = useState("");
-  const [dummyMembers, setDummyMembers] = useState(group?.dummyMembers || []);
 
   // UI Modes and Tabs
   const [memberTab, setMemberTab] = useState("members"); // "members" | "pending" | "dummy"
@@ -62,30 +65,23 @@ const Invite = ({ openInvite, handleClose, group }) => {
   //#endregion
 
   //#region Component hooks
+  // On open (or another group): reload the pending list (the cached one stays
+  // on screen meanwhile) and clear the form. Group data refreshing while the
+  // modal is open doesn't clear what the user is typing.
   useEffect(() => {
-    if (!openInvite || !group?._id) return;
-
-    const handlePendingRequest = async () => {
-      try {
-        const res = await dispatch(getSentRequests(group._id)).unwrap();
-        const pendingRequest = res?.sentInvitations?.map((invitation) => ({
-          ...(invitation.invitedTo || {}),
-          invitationId: invitation._id,
-        }));
-        setPendingInvitation(pendingRequest || []);
-        setOwner(group.createdBy?._id || group.createdBy);
-      } catch (err) {
-        setPendingInvitation([]);
-      }
-    };
-
-    handlePendingRequest();
-    setDummyMembers(group?.dummyMembers || []);
+    if (!openInvite || !groupId) return;
+    dispatch(getSentRequests(groupId));
     setUsersToInvite([]);
     setSearchResults([]);
     setSearchQuery("");
     setHasSearched(false);
-  }, [dispatch, group?._id, openInvite, group?.createdBy, group?.dummyMembers]);
+  }, [dispatch, groupId, openInvite]);
+
+  // The group was deleted (or the user left it): nothing left to manage.
+  const groupGone = Boolean(openInvite && groupId && !group);
+  useEffect(() => {
+    if (groupGone) handleClose();
+  }, [groupGone, handleClose]);
   //#endregion
 
   //#region User Search & Invite API Methods
@@ -100,7 +96,7 @@ const Invite = ({ openInvite, handleClose, group }) => {
       const res = await dispatch(searchUser(searchQuery.trim())).unwrap();
       const users = res?.users || (res?.user ? [res.user] : []);
       setSearchResults(users);
-    } catch (err) {
+    } catch {
       setSearchResults([]);
     } finally {
       setIsSearching(false);
@@ -127,42 +123,55 @@ const Invite = ({ openInvite, handleClose, group }) => {
     setUsersToInvite((prev) => prev.filter((u) => u._id !== userId));
   };
 
+  // Every invitation is tried; one summary message. Users whose invitation
+  // failed stay in the queue so they can be retried.
   const handleSendAllInvitations = async () => {
-    if (usersToInvite.length === 0) return;
+    if (usersToInvite.length === 0 || loading) return;
+    const batch = usersToInvite;
+    setLoading(true);
     try {
-      setLoading(true);
-      await Promise.all(
-        usersToInvite.map((user) =>
-          dispatch(
-            sendInvitation({ groupId: group._id, invitedTo: user._id })
-          ).unwrap()
+      const results = await Promise.allSettled(
+        batch.map((user) =>
+          dispatch(sendInvitation({ groupId, invitedTo: user._id, silent: true })).unwrap()
         )
       );
+      const failed = batch
+        .map((user, i) => ({ user, result: results[i] }))
+        .filter(({ result }) => result.status === "rejected");
+      const sentCount = batch.length - failed.length;
 
-      setPendingInvitation((prev) => [...prev, ...usersToInvite]);
-      setUsersToInvite([]);
-      setSearchResults([]);
-      setSearchQuery("");
-      setHasSearched(false);
-      setMemberTab("pending");
-    } catch (err) {
-      // toast error handled in slice
+      if (sentCount > 0) dispatch(getSentRequests(groupId));
+
+      if (failed.length === 0) {
+        toast.success(sentCount === 1 ? "Invitation sent" : `${sentCount} invitations sent`);
+        setSearchResults([]);
+        setSearchQuery("");
+        setHasSearched(false);
+        setMemberTab("pending");
+      } else {
+        const reasons = failed
+          .map(({ user, result }) => `${user.firstName || user.email || "User"}: ${result.reason || "failed"}`)
+          .join("; ");
+        const prefix = sentCount > 0 ? `${sentCount} sent, ${failed.length} failed` : `${failed.length} failed`;
+        toast.error(`${prefix}. ${reasons}`);
+        if (sentCount > 0) setMemberTab("pending");
+      }
+      setUsersToInvite(failed.map(({ user }) => user));
     } finally {
       setLoading(false);
     }
   };
 
   const handleAddDummy = async () => {
-    if (!dummyName.trim()) return;
+    const name = dummyName.trim();
+    if (!name || loading) return;
     try {
       setLoading(true);
-      const result = await api.post(`/group/add-dummy/${group._id}`, { name: dummyName.trim() });
-      toast.success(`"${dummyName.trim()}" added as dummy user`);
-      setDummyMembers(result.dummyMembers);
+      await dispatch(addDummyUser({ groupId, name })).unwrap();
       setDummyName("");
       setMemberTab("dummy");
-    } catch (err) {
-      showError(err, "Failed to add dummy user");
+    } catch {
+      // toast error handled in slice
     } finally {
       setLoading(false);
     }
@@ -170,16 +179,17 @@ const Invite = ({ openInvite, handleClose, group }) => {
   //#endregion
 
   const isGroupOwner = Boolean(
-    currentUser?._id && owner && String(currentUser._id) === String(owner)
+    currentUser?._id && owner && String(currentUser._id) === owner
   );
 
+  // The slice updates the group in place and the balance listener refreshes
+  // balances, so no full group reload is needed.
   const handleRemoveMember = async (userId) => {
     if (!isGroupOwner) return;
     try {
       setLoading(true);
-      await dispatch(removeUser({ groupId: group._id, userId })).unwrap();
-      dispatch(getAllGroup());
-    } catch (err) {
+      await dispatch(removeUser({ groupId, userId })).unwrap();
+    } catch {
       // toast error handled in slice
     } finally {
       setLoading(false);
@@ -190,10 +200,8 @@ const Invite = ({ openInvite, handleClose, group }) => {
     if (!isGroupOwner) return;
     try {
       setLoading(true);
-      const res = await dispatch(removeDummyUser({ groupId: group._id, dummyId })).unwrap();
-      setDummyMembers(res.dummyMembers || []);
-      dispatch(getAllGroup());
-    } catch (err) {
+      await dispatch(removeDummyUser({ groupId, dummyId })).unwrap();
+    } catch {
       // toast error handled in slice
     } finally {
       setLoading(false);
@@ -205,16 +213,9 @@ const Invite = ({ openInvite, handleClose, group }) => {
     try {
       setLoading(true);
       await dispatch(
-        reviewReceivedRequest({
-          status: "cancelled",
-          requestId: invitationId,
-          groupId: group._id,
-        })
+        reviewReceivedRequest({ status: "cancelled", requestId: invitationId, groupId })
       ).unwrap();
-      setPendingInvitation((prev) =>
-        prev.filter((inv) => inv.invitationId !== invitationId && inv._id !== invitationId)
-      );
-    } catch (err) {
+    } catch {
       // toast error handled in thunk
     } finally {
       setLoading(false);
@@ -233,6 +234,7 @@ const Invite = ({ openInvite, handleClose, group }) => {
   const { data: formateData, isDummy } = getTabData();
   //#endregion
 
+  if (!group) return null;
   return (
     <Modal
       open={openInvite}

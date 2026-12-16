@@ -89,10 +89,11 @@ export const AddLendBorrowModal = ({
 
   // Group-mates are suggested as shared contacts: load the group list if
   // this page was opened directly (it is otherwise loaded by the dashboard).
-  const groupsLoaded = (groups || []).length > 0;
+  // Loaded once: a user with no groups isn't refetched on every opening.
+  const groupsStatus = useSelector((state) => state.group.groupsStatus);
   useEffect(() => {
-    if (isOpen && !groupsLoaded) dispatch(getAllGroup());
-  }, [isOpen, groupsLoaded, dispatch]);
+    if (isOpen && groupsStatus === 'idle') dispatch(getAllGroup());
+  }, [isOpen, groupsStatus, dispatch]);
 
   // Close the suggestion list on an outside click.
   useEffect(() => {

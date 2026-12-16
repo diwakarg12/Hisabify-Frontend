@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { getAllGroup, deleteGroup } from '../../../redux/groupSlice';
@@ -34,7 +34,9 @@ export const TeamList = () => {
 
   const [openAddGroup, setOpenAddGroup] = useState(false);
   const [editingGroup, setEditingGroup] = useState(null);
-  const [openInviteGroup, setOpenInviteGroup] = useState(null);
+  // Id only: the Invite modal reads the live group from Redux.
+  const [openInviteGroupId, setOpenInviteGroupId] = useState(null);
+  const closeInvite = useCallback(() => setOpenInviteGroupId(null), []);
   const [openAddExpenseGroup, setOpenAddExpenseGroup] = useState(null);
   // { groupId, fromKey, toKey } or null
   const [openSettle, setOpenSettle] = useState(null);
@@ -100,7 +102,7 @@ export const TeamList = () => {
       try {
         await dispatch(deleteGroup(group._id)).unwrap();
         dispatch(getAllGroup());
-      } catch (err) {
+      } catch {
         // error handled by redux toast
       }
     }
@@ -212,7 +214,7 @@ export const TeamList = () => {
                           <button
                             onClick={() => {
                               setOpenMenuId(null);
-                              setOpenInviteGroup(group);
+                              setOpenInviteGroupId(group._id);
                             }}
                             className="w-full px-3.5 py-2.5 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--surface-2)] flex items-center gap-2"
                           >
@@ -323,7 +325,7 @@ export const TeamList = () => {
                       size="sm"
                       variant="secondary"
                       fullWidth
-                      onClick={() => setOpenInviteGroup(group)}
+                      onClick={() => setOpenInviteGroupId(group._id)}
                       icon={FaUserPlus}
                     >
                       Invite
@@ -365,11 +367,11 @@ export const TeamList = () => {
       )}
 
       {/* Invite Modal */}
-      {openInviteGroup && (
+      {openInviteGroupId && (
         <Invite
-          openInvite={Boolean(openInviteGroup)}
-          handleClose={() => setOpenInviteGroup(null)}
-          group={openInviteGroup}
+          openInvite={Boolean(openInviteGroupId)}
+          handleClose={closeInvite}
+          groupId={openInviteGroupId}
         />
       )}
 

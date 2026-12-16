@@ -1,6 +1,6 @@
 import { createListenerMiddleware, isAnyOf } from '@reduxjs/toolkit';
 import { addExpense, editExpense, deleteExpense } from './expenseSlice';
-import { createGroup, updateGroup, removeUser, removeDummyUser, deleteGroup, getAllGroup } from './groupSlice';
+import { createGroup, updateGroup, removeUser, addDummyUser, removeDummyUser, deleteGroup, getAllGroup } from './groupSlice';
 import { fetchBalanceSummary, fetchGroupBalances } from './balanceSlice';
 import { fetchLendBorrow } from './lendBorrowSlice';
 
@@ -34,9 +34,9 @@ balanceListener.startListening({
     },
 });
 
-// Group created, changed, deleted, or someone removed.
+// Group created, changed, deleted, a guest added, or someone removed.
 balanceListener.startListening({
-    matcher: isAnyOf(createGroup.fulfilled, updateGroup.fulfilled, removeUser.fulfilled, removeDummyUser.fulfilled, deleteGroup.fulfilled),
+    matcher: isAnyOf(createGroup.fulfilled, updateGroup.fulfilled, removeUser.fulfilled, addDummyUser.fulfilled, removeDummyUser.fulfilled, deleteGroup.fulfilled),
     effect: (action, api) => {
         const groupId = action.payload?.groupId;
         const cached = groupId && api.getState().balance.byGroup[groupId];

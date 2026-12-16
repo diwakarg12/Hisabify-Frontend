@@ -3,9 +3,17 @@ import { createAsyncThunk } from "@reduxjs/toolkit";
 import { toast } from 'react-toastify';
 import { api, showError, readLegacyToken, clearLegacyToken } from "../api/client";
 
+// sessionStatus: the first session check on page load. 'checking' until the
+// server answers; 'offline' when it couldn't be reached (the session may still
+// be valid, so the user is not sent to /login). Only WithAuthRoutes and the
+// /login redirect wait on it.
+// authLoading: a login / signup / logout / reset form is busy.
+// profileSaving: a profile, email or phone update is in flight.
 const initialState = {
     user: null,
-    authLoading: true,
+    sessionStatus: 'checking',
+    authLoading: false,
+    profileSaving: false,
     error: null,
     isAuthenticated: false
 };
@@ -191,21 +199,32 @@ const authSlice = createSlice({
                 state.error = action.payload;
             })
 
+            //Password reset forms
+            .addCase(sendResetOtp.pending, (state) => { state.authLoading = true; })
+            .addCase(sendResetOtp.fulfilled, (state) => { state.authLoading = false; })
+            .addCase(sendResetOtp.rejected, (state) => { state.authLoading = false; })
+            .addCase(verifyResetOtp.pending, (state) => { state.authLoading = true; })
+            .addCase(verifyResetOtp.fulfilled, (state) => { state.authLoading = false; })
+            .addCase(verifyResetOtp.rejected, (state) => { state.authLoading = false; })
+
             //checkAuth 
             .addCase(checkAuth.pending, (state) => {
                 if (!state?.isAuthenticated) {
-                    state.authLoading = true;
+                    state.sessionStatus = 'checking';
                 }
             })
             .addCase(checkAuth.fulfilled, (state, action) => {
-                state.authLoading = false;
+                state.sessionStatus = 'ready';
                 if (action?.payload?.alreadyChecked) return
                 state.user = action.payload.user;
                 state.isAuthenticated = true;
                 state.error = null;
             })
             .addCase(checkAuth.rejected, (state, action) => {
-                state.authLoading = false;
+                // 0 = no answer at all, 5xx = API down or timed out: the cookie may
+                // still be valid, so offer a retry instead of the login page.
+                const status = action.payload?.status;
+                state.sessionStatus = status === 0 || status >= 500 ? 'offline' : 'ready';
                 state.user = null;
                 state.error = action.payload?.message || null;
                 state.isAuthenticated = false;
@@ -213,43 +232,43 @@ const authSlice = createSlice({
 
             //update-profile
             .addCase(updateProfile.pending, (state) => {
-                state.authLoading = true;
+                state.profileSaving = true;
             })
             .addCase(updateProfile.fulfilled, (state, action) => {
-                state.authLoading = false;
+                state.profileSaving = false;
                 state.user = action.payload.user;
                 state.error = null;
             })
             .addCase(updateProfile.rejected, (state, action) => {
-                state.authLoading = false;
+                state.profileSaving = false;
                 state.error = action.payload;
             })
 
             //update-email
             .addCase(updateEmail.pending, (state) => {
-                state.authLoading = true;
+                state.profileSaving = true;
             })
             .addCase(updateEmail.fulfilled, (state, action) => {
-                state.authLoading = false;
+                state.profileSaving = false;
                 state.user = action.payload.user;
                 state.error = null;
             })
             .addCase(updateEmail.rejected, (state, action) => {
-                state.authLoading = false;
+                state.profileSaving = false;
                 state.error = action.payload;
             })
 
             //update-phone
             .addCase(updatePhone.pending, (state) => {
-                state.authLoading = true;
+                state.profileSaving = true;
             })
             .addCase(updatePhone.fulfilled, (state, action) => {
-                state.authLoading = false;
+                state.profileSaving = false;
                 state.user = action.payload.user;
                 state.error = null;
             })
             .addCase(updatePhone.rejected, (state, action) => {
-                state.authLoading = false;
+                state.profileSaving = false;
                 state.error = action.payload;
             })
 

@@ -29,7 +29,6 @@ import {
 } from "../../../redux/groupSlice";
 import { sendInvitation } from "../../../redux/requestSlice";
 import FullScreenLoader from "../Loader/FullScreenLoader";
-import { useGlobalLoader } from "../Loader/GlobalLoaderContext";
 import { toast } from "react-toastify";
 //#endregion
 
@@ -69,6 +68,7 @@ const AddTeam = ({ onClose, user, editableData = null }) => {
   //#endregion
 
   const initialCategoriesRef = React.useRef([]);
+  const submittingRef = React.useRef(false);
 
   //#region Component hooks
   useEffect(() => {
@@ -155,7 +155,7 @@ const AddTeam = ({ onClose, user, editableData = null }) => {
       const res = await dispatch(searchUser(searchQuery.trim())).unwrap();
       const users = res?.users || (res?.user ? [res.user] : []);
       setSearchResults(users);
-    } catch (error) {
+    } catch {
       setSearchResults([]);
     } finally {
       setIsSearching(false);
@@ -190,48 +190,57 @@ const AddTeam = ({ onClose, user, editableData = null }) => {
     }));
   };
 
+  // Once the group exists the modal always closes, even if some invitations
+  // fail: keeping the filled form open made users press Create again and get
+  // a second group. The ref blocks a second call before the button disables.
   const handleCreateGroup = async () => {
-    if (!teamDetails.groupName.trim()) {
+    if (submittingRef.current) return;
+    const groupName = teamDetails.groupName.trim();
+    if (!groupName) {
       toast.error("Group name is required");
       return;
     }
+    if (!teamDetails.description.trim()) {
+      toast.error("Group description is required");
+      return;
+    }
 
+    submittingRef.current = true;
+    setLoading(true);
+    let created;
     try {
-      setLoading(true);
-      const finalGroupDetails = {
-        ...teamDetails,
-        createdBy: user._id,
-        members: [],
+      created = await dispatch(createGroup({
+        groupName,
+        description: teamDetails.description.trim(),
         categories: selectedCategories,
-      };
-      const group = await dispatch(createGroup(finalGroupDetails)).unwrap();
+      })).unwrap();
+    } catch {
+      // Nothing was created: keep the form so the user can fix it.
+      submittingRef.current = false;
+      setLoading(false);
+      return;
+    }
 
-      // Dispatch invitations to all selected users
-      if (invitedMembers.length > 0 && group?.group?._id) {
-        await Promise.all(
-          invitedMembers.map((member) =>
-            dispatch(
-              sendInvitation({
-                groupId: group.group._id,
-                invitedTo: member._id,
-              })
-            ).unwrap()
-          )
+    const groupId = created?.group?._id;
+    if (groupId && invitedMembers.length > 0) {
+      const results = await Promise.allSettled(
+        invitedMembers.map((member) =>
+          dispatch(sendInvitation({ groupId, invitedTo: member._id, silent: true })).unwrap()
+        )
+      );
+      const failedNames = invitedMembers
+        .filter((_, i) => results[i].status === "rejected")
+        .map((member) => member.firstName || member.email || "a user");
+      if (failedNames.length > 0) {
+        toast.warn(
+          `Group created, but ${failedNames.length === 1 ? "1 invitation" : `${failedNames.length} invitations`} couldn't be sent (${failedNames.join(", ")}). Invite them from Manage members.`
         );
       }
-
-      setInvitedMembers([]);
-      setSearchQuery("");
-      setSearchResults([]);
-      setHasSearched(false);
-      setCustomCategoryInput("");
-      setTeamDetails({ groupName: "", description: "" });
-      dispatch(resetSearchUsers());
-      setLoading(false);
-      onClose();
-    } catch (error) {
-      setLoading(false);
     }
+
+    dispatch(resetSearchUsers());
+    setLoading(false);
+    onClose();
   };
 
   const handleEditGroup = async () => {
@@ -239,18 +248,25 @@ const AddTeam = ({ onClose, user, editableData = null }) => {
       toast.error("Group name is required");
       return;
     }
+    if (!teamDetails.description.trim()) {
+      toast.error("Group description is required");
+      return;
+    }
 
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     try {
       setLoading(true);
       const data = {
-        groupName: teamDetails.groupName,
-        description: teamDetails.description,
+        groupName: teamDetails.groupName.trim(),
+        description: teamDetails.description.trim(),
         categories: selectedCategories,
       };
       await dispatch(updateGroup({ data, groupId: editableData?._id })).unwrap();
       setLoading(false);
       onClose();
-    } catch (error) {
+    } catch {
+      submittingRef.current = false;
       setLoading(false);
     }
   };
@@ -764,7 +780,7 @@ const AddTeam = ({ onClose, user, editableData = null }) => {
                 color="text.primary"
                 sx={{ mb: 0.8 }}
               >
-                Description
+                Description *
               </Typography>
               <TextField
                 name="description"

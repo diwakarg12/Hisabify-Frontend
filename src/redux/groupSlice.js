@@ -5,6 +5,10 @@ import { api, showError } from "../api/client";
 
 const initialState = {
     groups: [],
+    // 'idle' until the group list is first requested. Screens that only need
+    // the list once (ScanAndPay, Lend & Borrow modal) load it only while idle,
+    // so a user with no groups doesn't trigger a fetch loop.
+    groupsStatus: 'idle',            // 'idle' | 'loading' | 'loaded' | 'failed'
     isAddGroupFormOpen: false,
     groupLoading: false,
     error: null
@@ -59,6 +63,22 @@ export const removeUser = createAsyncThunk('removeUser', async ({ groupId, userI
         return rejectWithValue(error.message);
     }
 });
+
+// Guests are added through Redux so the group card, expense page, payer list
+// and balances all see the new guest at once (balanceListeners.js).
+export const addDummyUser = createAsyncThunk(
+    'addDummyUser',
+    async ({ groupId, name }, { rejectWithValue }) => {
+        try {
+            const result = await api.post(`/group/add-dummy/${groupId}`, { name });
+            toast.success(`"${name}" added as a guest`);
+            return { groupId, dummyMembers: result.dummyMembers };
+        } catch (error) {
+            showError(error, "Failed to add guest");
+            return rejectWithValue(error.message);
+        }
+    }
+);
 
 export const removeDummyUser = createAsyncThunk(
     'removeDummyUser',
@@ -120,14 +140,17 @@ const groupSlice = createSlice({
             //getAllGroup
             .addCase(getAllGroup.pending, (state) => {
                 state.groupLoading = true;
+                if (state.groupsStatus !== 'loaded') state.groupsStatus = 'loading';
             })
             .addCase(getAllGroup.fulfilled, (state, action) => {
                 state.groupLoading = false;
+                state.groupsStatus = 'loaded';
                 state.groups = action.payload.groups;
                 state.error = null;
             })
             .addCase(getAllGroup.rejected, (state, action) => {
                 state.groupLoading = false;
+                if (state.groupsStatus !== 'loaded') state.groupsStatus = 'failed';
                 if (action.payload === "Groups already fetched") return;
                 state.error = action.payload;
             })
@@ -181,6 +204,20 @@ const groupSlice = createSlice({
             })
             .addCase(removeUser.rejected, (state, action) => {
                 state.groupLoading = false;
+                state.error = action.payload;
+            })
+
+            //addDummyUser
+            .addCase(addDummyUser.fulfilled, (state, action) => {
+                const { groupId, dummyMembers } = action.payload;
+                state.groups = state.groups.map(group =>
+                    group._id === groupId
+                        ? { ...group, dummyMembers }
+                        : group
+                );
+                state.error = null;
+            })
+            .addCase(addDummyUser.rejected, (state, action) => {
                 state.error = action.payload;
             })
 

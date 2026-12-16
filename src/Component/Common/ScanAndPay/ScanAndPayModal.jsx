@@ -70,16 +70,113 @@ export const parseUpiQr = (qrString) => {
   return null;
 };
 
+const QR_ELEMENT_ID = 'qr-reader';
+
+// Stops a scanner whatever state it is in. As a backstop, the camera tracks
+// shown in its viewport are collected first (clear() removes the <video>) and
+// stopped afterwards, so the camera light always goes off. `host` is the
+// viewport element kept from start time: it still works once the modal is gone.
+const stopScannerQuietly = async (scanner, host) => {
+  const tracks = host
+    ? [...host.querySelectorAll('video')].flatMap((video) => video.srcObject?.getTracks?.() || [])
+    : [];
+  try {
+    if (scanner.isScanning) await scanner.stop();
+  } catch {
+    // not running: nothing to stop
+  }
+  try {
+    scanner.clear();
+  } catch {
+    // already cleared
+  }
+  tracks.forEach((track) => track.stop());
+};
+
+// The camera runs exactly while `active` is true. Every start belongs to one
+// effect run: if the modal closes, the step changes or the component unmounts
+// while the camera is still starting (e.g. waiting for the permission prompt),
+// that run's scanner is stopped as soon as it has started. Only the first
+// decode of a run is handled; if onDecode returns false (not a UPI code),
+// scanning resumes after a short pause.
+const useQrScanner = (active, onDecode) => {
+  const [isScanning, setIsScanning] = useState(false);
+  const [scannerError, setScannerError] = useState(null);
+  const onDecodeRef = useRef(onDecode);
+
+  useEffect(() => {
+    onDecodeRef.current = onDecode;
+  });
+
+  useEffect(() => {
+    if (!active) return undefined;
+
+    let cancelled = false;
+    let handled = false;
+    let starting = false;
+    let scanner = null;
+    let host = null;
+    let resumeTimer = null;
+    setScannerError(null);
+
+    // Small delay so the #qr-reader container is in the DOM.
+    const startTimer = setTimeout(async () => {
+      if (cancelled) return;
+      try {
+        host = document.getElementById(QR_ELEMENT_ID);
+        scanner = new Html5Qrcode(QR_ELEMENT_ID);
+        starting = true;
+        await scanner.start(
+          { facingMode: 'environment' }, // Rear camera
+          { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1.0 },
+          (decodedText) => {
+            if (handled || cancelled) return;
+            handled = true;
+            if (onDecodeRef.current(decodedText) === false) {
+              resumeTimer = setTimeout(() => { handled = false; }, 1500);
+            }
+          },
+          () => {
+            // ignore scan frame errors
+          }
+        );
+        starting = false;
+        if (cancelled) {
+          await stopScannerQuietly(scanner, host);
+          return;
+        }
+        setIsScanning(true);
+      } catch (err) {
+        starting = false;
+        if (scanner) await stopScannerQuietly(scanner, host);
+        if (cancelled) return;
+        console.error('Camera Scanner Error:', err);
+        setScannerError('Could not access camera. Please allow camera permissions or enter UPI ID manually.');
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(startTimer);
+      clearTimeout(resumeTimer);
+      setIsScanning(false);
+      // A scanner still starting is stopped by the start code itself once
+      // start() settles; touching it now would break the library's state.
+      if (scanner && !starting) stopScannerQuietly(scanner, host);
+    };
+  }, [active]);
+
+  return { isScanning, scannerError };
+};
+
 export const ScanAndPayModal = ({ open, onClose }) => {
   const dispatch = useDispatch();
-  const { groups = [] } = useSelector((state) => state.group);
+  const { groups = [], groupsStatus } = useSelector((state) => state.group);
   const currentUser = useSelector((state) => state.auth.user);
 
   // Steps: 'scan' | 'details'
   const [step, setStep] = useState('scan');
   const [scannedData, setScannedData] = useState(null);
-  const [isScanning, setIsScanning] = useState(false);
-  const [scannerError, setScannerError] = useState(null);
 
   // Expense Form State
   const [expenseType, setExpenseType] = useState('personal'); // 'personal' | 'group'
@@ -92,98 +189,35 @@ export const ScanAndPayModal = ({ open, onClose }) => {
   const [note, setNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const html5QrCodeRef = useRef(null);
-
-  // Fetch groups if not already loaded when modal opens
+  // Load the group list once if no screen has loaded it yet. Checking the
+  // status (not groups.length) means a user with no groups isn't refetched
+  // in a loop.
   useEffect(() => {
-    if (open && (!groups || groups.length === 0)) {
+    if (open && groupsStatus === 'idle') {
       dispatch(getAllGroup());
     }
-  }, [open, groups, dispatch]);
+  }, [open, groupsStatus, dispatch]);
 
-  // Initialize QR scanner when modal opens in 'scan' step
-  useEffect(() => {
-    if (!open) {
-      stopScanner();
-      return;
-    }
-
-    if (step === 'scan') {
-      // Small timeout to ensure DOM container #qr-reader is ready
-      const timer = setTimeout(() => {
-        startScanner();
-      }, 300);
-      return () => clearTimeout(timer);
-    }
-  }, [open, step]);
-
-  const startScanner = async () => {
-    setScannerError(null);
-    try {
-      if (html5QrCodeRef.current) {
-        await stopScanner();
-      }
-
-      const html5QrCode = new Html5Qrcode('qr-reader');
-      html5QrCodeRef.current = html5QrCode;
-
-      setIsScanning(true);
-      await html5QrCode.start(
-        { facingMode: 'environment' }, // Rear camera
-        {
-          fps: 10,
-          qrbox: { width: 250, height: 250 },
-          aspectRatio: 1.0,
-        },
-        (decodedText) => {
-          handleQrSuccess(decodedText);
-        },
-        () => {
-          // ignore scan frame errors
-        }
-      );
-    } catch (err) {
-      console.error('Camera Scanner Error:', err);
-      setIsScanning(false);
-      setScannerError('Could not access camera. Please allow camera permissions or enter UPI ID manually.');
-    }
-  };
-
-  const stopScanner = async () => {
-    if (html5QrCodeRef.current) {
-      try {
-        if (html5QrCodeRef.current.isScanning) {
-          await html5QrCodeRef.current.stop();
-        }
-        html5QrCodeRef.current.clear();
-      } catch (e) {
-        // ignore cleanup errors
-      }
-      html5QrCodeRef.current = null;
-    }
-    setIsScanning(false);
-  };
-
-  const handleQrSuccess = async (qrText) => {
-    await stopScanner();
+  // Returns false when the code isn't a UPI code, so scanning goes on.
+  const handleQrSuccess = (qrText) => {
     const parsed = parseUpiQr(qrText);
-
-    if (parsed) {
-      setScannedData(parsed);
-      setUpiId(parsed.pa);
-      setPayeeName(parsed.pn || parsed.pa);
-      if (parsed.am) setAmount(parsed.am);
-      setTitle(parsed.tn || (parsed.pn ? `Payment to ${parsed.pn}` : 'UPI Expense'));
-      setStep('details');
-      toast.success('UPI QR Code scanned successfully!');
-    } else {
+    if (!parsed) {
       toast.error('Scanned QR code is not a valid UPI code. Please try again.');
-      setStep('scan');
+      return false;
     }
+    setScannedData(parsed);
+    setUpiId(parsed.pa);
+    setPayeeName(parsed.pn || parsed.pa);
+    if (parsed.am) setAmount(parsed.am);
+    setTitle(parsed.tn || (parsed.pn ? `Payment to ${parsed.pn}` : 'UPI Expense'));
+    setStep('details');
+    toast.success('UPI QR Code scanned successfully!');
+    return true;
   };
+
+  const { isScanning, scannerError } = useQrScanner(open && step === 'scan', handleQrSuccess);
 
   const handleManualEntry = () => {
-    stopScanner();
     setScannedData({
       pa: '',
       pn: '',
@@ -194,14 +228,18 @@ export const ScanAndPayModal = ({ open, onClose }) => {
     setStep('details');
   };
 
-  const handleCloseModal = async () => {
-    await stopScanner();
+  // The camera stops by itself when the modal closes (useQrScanner).
+  const handleCloseModal = () => {
     setStep('scan');
     setScannedData(null);
     setTitle('');
     setAmount('');
     setUpiId('');
     setPayeeName('');
+    setNote('');
+    setCategory('foodDining');
+    setExpenseType('personal');
+    setSelectedGroupId('');
     onClose();
   };
 
@@ -311,10 +349,7 @@ export const ScanAndPayModal = ({ open, onClose }) => {
           <div className="flex items-center gap-2.5">
             {step === 'details' ? (
               <button
-                onClick={() => {
-                  setStep('scan');
-                  startScanner();
-                }}
+                onClick={() => setStep('scan')}
                 className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center hover:bg-white/25 transition-colors"
                 title="Back to camera"
               >

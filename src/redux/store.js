@@ -33,7 +33,7 @@ const isSessionOver = (action) =>
 const rootReducer = (state, action) => {
     if (isSessionOver(action)) {
         const fresh = appReducer(undefined, action);
-        return { ...fresh, auth: { ...fresh.auth, user: null, isAuthenticated: false, authLoading: false } };
+        return { ...fresh, auth: { ...fresh.auth, user: null, isAuthenticated: false, sessionStatus: 'ready' } };
     }
     return appReducer(state, action);
 };
