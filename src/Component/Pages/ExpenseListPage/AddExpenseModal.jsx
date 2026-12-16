@@ -17,6 +17,8 @@ import {
   getPayer,
   getPayerKey,
 } from '../../../helpers/expenseParties';
+import { uploadImage } from '../../../api/upload';
+import { cldThumb } from '../../../helpers/cloudinaryUrl';
 import Button from '../../Common/Primitives/Button';
 import Input from '../../Common/Primitives/Input';
 import { FaTimes, FaCamera, FaUsers, FaTag, FaCalendarAlt, FaUser, FaLock } from 'react-icons/fa';
@@ -52,6 +54,11 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
   const [receiptImage, setReceiptImage] = useState('');
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Receipt upload (#7): starts when the photo is picked; Save waits for it.
+  const [receiptUploading, setReceiptUploading] = useState(false);
+  const [receiptPreview, setReceiptPreview] = useState('');
+  const [receiptError, setReceiptError] = useState('');
+  const uploadRef = useRef(null);
 
   const isEditMode = Boolean(expenseToEdit);
   // Settlements are edited in SettleUpModal, never here.
@@ -87,8 +94,25 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
         }, 100);
       }
       setErrors({});
+      setReceiptError('');
     }
   }, [isOpen, expenseToEdit, defaultGroupId, user]);
+
+  // Closing the modal cancels an upload in progress and frees the preview.
+  const cancelReceiptUpload = () => {
+    uploadRef.current?.abort();
+    uploadRef.current = null;
+    setReceiptUploading(false);
+    setReceiptPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return '';
+    });
+  };
+
+  useEffect(() => {
+    if (!isOpen) cancelReceiptUpload();
+    return () => uploadRef.current?.abort();
+  }, [isOpen]);
 
   const currentGroupObj = groups.find((g) => String(g._id) === String(selectedGroup));
 
@@ -175,6 +199,7 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (receiptUploading) return;
     if (!validate()) return;
 
     setIsSubmitting(true);
@@ -239,14 +264,44 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
     }
   };
 
-  const handleImageUpload = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => setReceiptImage(reader.result);
-      reader.readAsDataURL(file);
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // picking the same file again still fires onChange
+    if (!file) return;
+
+    cancelReceiptUpload();
+    const controller = new AbortController();
+    uploadRef.current = controller;
+    setReceiptError('');
+    setReceiptUploading(true);
+    setReceiptPreview(URL.createObjectURL(file));
+
+    try {
+      const url = await uploadImage(file, 'receipt', { signal: controller.signal });
+      if (uploadRef.current !== controller) return;
+      setReceiptImage(url);
+    } catch (err) {
+      if (uploadRef.current !== controller || err?.code === 'ABORTED') return;
+      setReceiptError(err?.message || 'Upload failed, please try again');
+      setReceiptPreview((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return '';
+      });
+    } finally {
+      if (uploadRef.current === controller) {
+        uploadRef.current = null;
+        setReceiptUploading(false);
+      }
     }
   };
+
+  const removeReceipt = () => {
+    cancelReceiptUpload();
+    setReceiptError('');
+    setReceiptImage('');
+  };
+
+  const receiptThumb = receiptPreview || (receiptImage ? cldThumb(receiptImage, 80) : '');
 
   return (
     <div
@@ -424,10 +479,35 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
               <label className="text-xs font-semibold text-[var(--text-primary)] mb-1 flex items-center gap-1.5">
                 <FaCamera className="text-[var(--text-secondary)]" /> Receipt photo
               </label>
-              <label className="tactile-input w-full h-11 px-3 text-xs flex items-center justify-center cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
-                <span>{receiptImage ? 'Receipt attached ✓' : 'Upload receipt'}</span>
-                <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+              <label
+                className={`tactile-input w-full h-11 px-3 text-xs flex items-center justify-center gap-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] ${receiptUploading ? 'cursor-wait' : 'cursor-pointer'}`}
+              >
+                {receiptThumb && (
+                  <img src={receiptThumb} alt="" className="w-7 h-7 rounded object-cover shrink-0" />
+                )}
+                <span>
+                  {receiptUploading ? 'Uploading…' : receiptImage ? 'Receipt attached ✓' : 'Upload receipt'}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageUpload}
+                  disabled={receiptUploading}
+                  className="hidden"
+                />
               </label>
+              {(receiptImage || receiptUploading) && (
+                <button
+                  type="button"
+                  onClick={removeReceipt}
+                  className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--negative)] mt-1"
+                >
+                  {receiptUploading ? 'Cancel upload' : 'Remove receipt'}
+                </button>
+              )}
+              {receiptError && (
+                <p className="text-xs font-medium text-[var(--negative)] mt-1">{receiptError}</p>
+              )}
             </div>
           </div>
 
@@ -442,8 +522,9 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
               variant="primary"
               fullWidth
               isLoading={isSubmitting}
+              disabled={receiptUploading}
             >
-              Save expense
+              {receiptUploading ? 'Uploading receipt…' : 'Save expense'}
             </Button>
           </div>
         </form>

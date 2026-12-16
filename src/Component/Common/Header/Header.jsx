@@ -9,6 +9,7 @@ import RequestDailog from '../Request/RequestDailog';
 import NotificationDialog from '../Notification/NotificationDialog';
 import ScanAndPayModal from '../ScanAndPay/ScanAndPayModal';
 import { FaBell, FaUserPlus, FaSignOutAlt, FaMoon, FaSun, FaChartPie, FaQrcode } from 'react-icons/fa';
+import { cldThumb } from '../../../helpers/cloudinaryUrl';
 import { api } from '../../../api/client';
 
 export const Header = () => {
@@ -144,7 +145,7 @@ export const Header = () => {
               title="Profile"
             >
               {user?.profile ? (
-                <img src={user.profile} alt={user.firstName} className="w-full h-full object-cover" />
+                <img src={cldThumb(user.profile, 96)} alt={user.firstName} className="w-full h-full object-cover" />
               ) : (
                 user?.firstName?.[0] || 'U'
               )}

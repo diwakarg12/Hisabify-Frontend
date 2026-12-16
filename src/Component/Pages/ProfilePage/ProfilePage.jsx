@@ -33,6 +33,7 @@ export const ProfilePage = () => {
   const [passwordError, setPasswordError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [msg, setMsg] = useState('');
+  const [photoUploading, setPhotoUploading] = useState(false);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -40,6 +41,7 @@ export const ProfilePage = () => {
   };
 
   const handleProfileUpdate = async () => {
+    if (photoUploading) return;
     setIsSubmitting(true);
     const payload = {
       firstName: userData.firstName,
@@ -124,6 +126,7 @@ export const ProfilePage = () => {
               size="sm"
               onClick={handleProfileUpdate}
               isLoading={isSubmitting}
+              disabled={photoUploading}
               icon={FaSave}
               className="whitespace-nowrap"
             >
@@ -157,6 +160,7 @@ export const ProfilePage = () => {
               profile={userData.profile}
               setUserData={setUserData}
               editable={editable}
+              onUploadingChange={setPhotoUploading}
             />
           </div>
           <div className="space-y-1 text-center w-full flex flex-col items-center">
@@ -347,7 +351,7 @@ export const ProfilePage = () => {
           <Button variant="secondary" onClick={() => setEditable(false)}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={handleProfileUpdate} isLoading={isSubmitting} icon={FaSave}>
+          <Button variant="primary" onClick={handleProfileUpdate} isLoading={isSubmitting} disabled={photoUploading} icon={FaSave}>
             Save profile
           </Button>
         </div>

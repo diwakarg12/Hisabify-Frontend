@@ -60,7 +60,10 @@ export const GlobalLoaderProvider = ({ children }) => {
       };
 
       // Check if this request is marked as a background poll
+      // `quiet: true` in the fetch options (not sent anywhere) is for requests
+      // that show their own progress, e.g. image uploads (#7).
       const isBackground =
+        config?.quiet === true ||
         getHeaderVal(headers, "x-background-sync") === "true" ||
         (typeof resource === "string" &&
           (resource.includes("/notification/getAll") ||

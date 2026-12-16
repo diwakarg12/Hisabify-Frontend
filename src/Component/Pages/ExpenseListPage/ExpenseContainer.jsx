@@ -51,6 +51,7 @@ import {
   partyLabel,
   canModifyExpense,
 } from '../../../helpers/expenseParties';
+import { cldUrl, cldThumb } from '../../../helpers/cloudinaryUrl';
 
 const EMPTY_LIST = [];
 
@@ -471,7 +472,7 @@ export const ExpenseContainer = () => {
                 title="Click to view full receipt"
               >
                 <img
-                  src={expense.receiptImage}
+                  src={cldThumb(expense.receiptImage, 800)}
                   alt="Receipt Attachment"
                   className="w-full h-auto max-h-[550px] object-contain mx-auto block transition-transform group-hover:scale-[1.01]"
                 />
@@ -850,7 +851,7 @@ export const ExpenseContainer = () => {
               <FaTimes className="w-5 h-5" />
             </button>
             <img
-              src={fullReceiptUrl}
+              src={cldUrl(fullReceiptUrl)}
               alt="Full Receipt Attachment"
               className="max-w-full max-h-[85vh] w-auto h-auto object-contain rounded-2xl shadow-2xl border border-white/20"
             />

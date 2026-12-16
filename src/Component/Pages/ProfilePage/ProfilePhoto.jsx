@@ -1,44 +1,57 @@
-import React, { useRef } from "react";
-import { Avatar, Box, IconButton, Tooltip } from "@mui/material";
+import React, { useEffect, useRef, useState } from "react";
+import { Avatar, Box, CircularProgress, IconButton, Tooltip } from "@mui/material";
 import CameraAltIcon from "@mui/icons-material/CameraAlt";
 import { toast } from "react-toastify";
+import { uploadImage } from "../../../api/upload";
+import { cldThumb } from "../../../helpers/cloudinaryUrl";
 
-const ProfilePhoto = ({ profile, setUserData, editable }) => {
+// The photo is shrunk and uploaded straight to Cloudinary when picked (#7);
+// only its URL is saved with the profile.
+const ProfilePhoto = ({ profile, setUserData, editable, onUploadingChange }) => {
   const fileInputRef = useRef(null);
+  const uploadRef = useRef(null);
+  const [preview, setPreview] = useState("");
+  const [uploading, setUploading] = useState(false);
+
+  useEffect(() => () => uploadRef.current?.abort(), []);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  useEffect(() => { onUploadingChange?.(uploading); }, [uploading, onUploadingChange]);
 
   const handleAvatarClick = () => {
     // Only allow changing photo when in Edit mode
-    if (!editable) return;
+    if (!editable || uploading) return;
     if (fileInputRef.current) {
       fileInputRef.current.click();
     }
   };
 
-  const handleFileChange = (e) => {
-    const file = e.target.files[0];
+  const handleFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      toast.error("Only image files allowed");
-      return;
+    const controller = new AbortController();
+    uploadRef.current?.abort();
+    uploadRef.current = controller;
+    setPreview(URL.createObjectURL(file));
+    setUploading(true);
+    try {
+      const url = await uploadImage(file, "avatar", { signal: controller.signal });
+      if (uploadRef.current !== controller) return;
+      setUserData((prev) => ({ ...prev, profile: url }));
+    } catch (err) {
+      if (uploadRef.current !== controller || err?.code === "ABORTED") return;
+      toast.error(err?.message || "Upload failed, please try again");
+      setPreview("");
+    } finally {
+      if (uploadRef.current === controller) {
+        uploadRef.current = null;
+        setUploading(false);
+      }
     }
-
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Image must be under 5MB");
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.readAsDataURL(file);
-
-    reader.onloadend = () => {
-      const base64Image = reader.result;
-      setUserData((prev) => ({
-        ...prev,
-        profile: base64Image,
-      }));
-    };
   };
+
+  const shown = preview || cldThumb(profile, 256);
 
   return (
     <Box
@@ -50,7 +63,7 @@ const ProfilePhoto = ({ profile, setUserData, editable }) => {
       }}
     >
       <Avatar
-        src={profile}
+        src={shown}
         alt="Profile"
         onClick={handleAvatarClick}
         sx={{
@@ -65,6 +78,23 @@ const ProfilePhoto = ({ profile, setUserData, editable }) => {
           },
         }}
       />
+
+      {uploading && (
+        <Box
+          sx={{
+            position: "absolute",
+            inset: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            borderRadius: "50%",
+            bgcolor: "rgba(0,0,0,0.35)",
+          }}
+          aria-label="Uploading photo"
+        >
+          <CircularProgress size={28} sx={{ color: "#FFFFFF" }} />
+        </Box>
+      )}
 
       {/* Camera Overlay Icon - Enabled only when in Edit mode */}
       {editable && (
