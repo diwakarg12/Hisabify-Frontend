@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { getExpenses, deleteExpense, checkExpenseStamp, selectExpenseList } from '../../../redux/expenseSlice';
 import { formatMoney, formatSpentDate, toDateInput, formatAddedOnDate, isExpenseUpdated } from '../../../helpers/formatters';
@@ -15,6 +15,7 @@ import GroupBalancesPanel from '../../Common/Balances/GroupBalancesPanel';
 import { fetchGroupBalances, toMonthKey } from '../../../redux/balanceSlice';
 import { getAllGroup } from '../../../redux/groupSlice';
 import usePolling from '../../../helpers/usePolling';
+import { useSignal } from '../../../realtime/signals';
 import { useConfirm } from '../../Common/Modal/ConfirmDialogContext';
 import Modal from '../../Common/Modal/Modal';
 import {
@@ -69,6 +70,12 @@ export const ExpenseContainer = () => {
   const group = groups.find((g) => String(g._id) === String(groupId));
 
   const [selectedExpenseId, setSelectedExpenseId] = useState(null);
+  // Opened from a notification (#13): show that expense when it is in the list.
+  const location = useLocation();
+  const linkedExpenseId = location.state?.expenseId || null;
+  useEffect(() => {
+    if (linkedExpenseId) setSelectedExpenseId(linkedExpenseId);
+  }, [linkedExpenseId, location.key]);
   const [expenseToEdit, setExpenseToEdit] = useState(null);
   const [settlementToEdit, setSettlementToEdit] = useState(null);
   const [isMobileDetailOpen, setIsMobileDetailOpen] = useState(false);
@@ -104,20 +111,23 @@ export const ExpenseContainer = () => {
   // through redux/balanceListeners.js.
   const listStatusRef = useRef(listEntry.status);
   listStatusRef.current = listEntry.status;
-  usePolling(
-    async () => {
-      // A month that failed to load is retried here.
-      if (listStatusRef.current === 'failed') {
-        dispatch(getExpenses({ groupId: groupId || null, month: monthKey, isBackground: true }));
-      }
-      const result = await dispatch(checkExpenseStamp({ groupId: groupId || null }));
-      if (result.payload?.changed && groupId) {
-        dispatch(fetchGroupBalances({ groupId, isBackground: true }));
-      }
-    },
-    15000,
-    { resetKey: groupId || 'personal' }
-  );
+  // #13: while live updates are connected the check runs at once on a signal
+  // for this group, and the timer only every 2 minutes as a safety net.
+  const live = useSelector((state) => state.notification.live);
+  const checkForChanges = async () => {
+    // A month that failed to load is retried here.
+    if (listStatusRef.current === 'failed') {
+      dispatch(getExpenses({ groupId: groupId || null, month: monthKey, isBackground: true }));
+    }
+    const result = await dispatch(checkExpenseStamp({ groupId: groupId || null }));
+    if (result.payload?.changed && groupId) {
+      dispatch(fetchGroupBalances({ groupId, isBackground: true }));
+    }
+  };
+  usePolling(checkForChanges, live ? 2 * 60 * 1000 : 15000, { resetKey: groupId || 'personal' });
+  useSignal((s) => {
+    if ((s.t === 'group' && groupId && s.id === String(groupId)) || s.t === 'resync') checkForChanges();
+  });
 
   // Always read the selected expense from the store so the detail pane shows
   // the latest version after an edit and disappears after a delete.

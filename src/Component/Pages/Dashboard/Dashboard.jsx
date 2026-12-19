@@ -8,6 +8,7 @@ import { categoryInfo } from '../../../helpers/categories';
 import { calculatePersonalMonthSpend } from '../../../helpers/balanceCalculator';
 import { isLegacyLendBorrow, summarizeContacts } from '../../../helpers/lendBorrow';
 import { fetchLendBorrow } from '../../../redux/lendBorrowSlice';
+import { useSignal } from '../../../realtime/signals';
 import { userKey } from '../../../helpers/expenseParties';
 import { fetchBalanceSummary, toMonthKey } from '../../../redux/balanceSlice';
 import PartyBalanceList from '../../Common/Balances/PartyBalanceList';
@@ -141,6 +142,15 @@ export const Dashboard = () => {
   useEffect(() => {
     dispatch(fetchLendBorrow({ isBackground: true }));
   }, [dispatch]);
+
+  // Live updates (#13): group cards, balances and Lend & Borrow refresh quietly.
+  useSignal((s) => {
+    if (s.t === 'group' || s.t === 'resync') {
+      dispatch(getAllGroup({ isBackground: true }));
+      dispatch(fetchBalanceSummary({ month: monthKey, isBackground: true }));
+    }
+    if (s.t === 'lb' || s.t === 'group' || s.t === 'resync') dispatch(fetchLendBorrow({ isBackground: true }));
+  });
 
   // Top 2-3 people by pending amount, plus overall totals.
   const { topLendBorrowContacts, totalReceivable, totalPayable, totalContactsCount } = useMemo(() => {

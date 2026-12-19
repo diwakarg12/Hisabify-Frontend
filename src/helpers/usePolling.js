@@ -9,9 +9,14 @@ import { useEffect, useRef } from 'react';
 // - Stops on unmount and while `enabled` is false.
 // fn may return a promise. The latest fn is always used (no restart needed
 // when it changes); a change of `resetKey` starts over with an immediate run.
+// #13: intervalMs may change at any time (slower while live updates are
+// connected); the next run is rescheduled from the last one, no restart.
 export default function usePolling(fn, intervalMs, { enabled = true, resetKey = null } = {}) {
   const fnRef = useRef(fn);
   fnRef.current = fn;
+  const intervalRef = useRef(intervalMs);
+  intervalRef.current = intervalMs;
+  const rescheduleRef = useRef(null);
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -37,7 +42,7 @@ export default function usePolling(fn, intervalMs, { enabled = true, resetKey = 
     async function tick() {
       timer = null;
       if (stopped || !isVisible()) return;
-      if (running) return schedule(intervalMs);
+      if (running) return schedule(intervalRef.current);
       running = true;
       lastRun = Date.now();
       try {
@@ -47,7 +52,7 @@ export default function usePolling(fn, intervalMs, { enabled = true, resetKey = 
       } finally {
         running = false;
       }
-      schedule(intervalMs);
+      schedule(intervalRef.current);
     }
 
     const resume = () => {
@@ -56,7 +61,10 @@ export default function usePolling(fn, intervalMs, { enabled = true, resetKey = 
         return;
       }
       const since = Date.now() - lastRun;
-      schedule(since >= intervalMs ? 0 : intervalMs - since);
+      schedule(since >= intervalRef.current ? 0 : intervalRef.current - since);
+    };
+    rescheduleRef.current = () => {
+      if (!running) resume();
     };
 
     tick();
@@ -65,9 +73,14 @@ export default function usePolling(fn, intervalMs, { enabled = true, resetKey = 
 
     return () => {
       stopped = true;
+      rescheduleRef.current = null;
       clear();
       document.removeEventListener('visibilitychange', resume);
       window.removeEventListener('online', resume);
     };
-  }, [enabled, intervalMs, resetKey]);
+  }, [enabled, resetKey]);
+
+  useEffect(() => {
+    rescheduleRef.current?.();
+  }, [intervalMs]);
 }

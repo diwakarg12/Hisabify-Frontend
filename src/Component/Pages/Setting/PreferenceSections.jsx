@@ -51,7 +51,7 @@ const NOTIFICATION_ROWS = [
   { key: 'groupExpenses', label: 'Group expenses', description: 'Someone adds, edits or deletes an expense in your groups.' },
   { key: 'settlements', label: 'Settlements', description: 'Someone records a payment in your groups.' },
   { key: 'lendBorrow', label: 'Lend & Borrow', description: 'Someone adds, edits or deletes a record shared with you.' },
-  { key: 'groupMembers', label: 'Members leaving my groups', description: 'Someone leaves a group you are in.' },
+  { key: 'groupMembers', label: 'Members joining or leaving my groups', description: 'Someone joins or leaves a group you are in, or the group is deleted.' },
 ];
 
 export const NotificationSettings = () => {
@@ -72,7 +72,7 @@ export const NotificationSettings = () => {
         ))}
       </div>
       <p className="text-xs text-[var(--text-muted)] mt-2">
-        You are always told when someone changes or deletes an expense you recorded or paid, and when you become a group's owner.
+        You are always told when someone changes or deletes an expense you recorded or paid, when you become a group's owner, and about invitations you send or receive or being removed from a group.
       </p>
     </div>
   );

@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { getAllGroup, deleteGroup } from '../../../redux/groupSlice';
 import { fetchBalanceSummary, toMonthKey } from '../../../redux/balanceSlice';
+import { useSignal } from '../../../realtime/signals';
 import { formatMoney } from '../../../helpers/formatters';
 import { userKey } from '../../../helpers/expenseParties';
 import PartyBalanceList from '../../Common/Balances/PartyBalanceList';
@@ -61,6 +62,14 @@ export const TeamList = () => {
     dispatch(fetchBalanceSummary({ month: monthKey, isBackground: hasSummary }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch, monthKey]);
+
+  // Live updates (#13): the group list and balances refresh quietly.
+  useSignal((s) => {
+    if (s.t === 'group' || s.t === 'resync') {
+      dispatch(getAllGroup({ isBackground: true }));
+      dispatch(fetchBalanceSummary({ month: monthKey, isBackground: true }));
+    }
+  });
 
   const balanceByGroup = useMemo(() => {
     const map = {};

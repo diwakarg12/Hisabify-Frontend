@@ -125,13 +125,14 @@ export const leaveGroup = createAsyncThunk(
     }
 );
 
+// isBackground (#13, live refresh): no loader, no error toast.
 export const getAllGroup = createAsyncThunk(
     'getAllGroup',
-    async (_, { rejectWithValue }) => {
+    async ({ isBackground = false } = {}, { rejectWithValue }) => {
         try {
-            return await api.get('/group/view');
+            return await api.get('/group/view', { background: isBackground });
         } catch (error) {
-            showError(error);
+            if (!isBackground) showError(error);
             return rejectWithValue(error.message);
         }
     }
@@ -154,8 +155,8 @@ const groupSlice = createSlice({
     extraReducers: (builder) => {
         builder
             //getAllGroup
-            .addCase(getAllGroup.pending, (state) => {
-                state.groupLoading = true;
+            .addCase(getAllGroup.pending, (state, action) => {
+                if (!action.meta.arg?.isBackground) state.groupLoading = true;
                 if (state.groupsStatus !== 'loaded') state.groupsStatus = 'loading';
             })
             .addCase(getAllGroup.fulfilled, (state, action) => {

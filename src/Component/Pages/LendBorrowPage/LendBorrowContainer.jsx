@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { fetchLendBorrow, deleteLendBorrow } from '../../../redux/lendBorrowSlice';
+import { useSignal } from '../../../realtime/signals';
 import { summarizeContacts, contactKeyFromParam, whatsappUrl } from '../../../helpers/lendBorrow';
 import {
   formatMoney,
@@ -56,6 +57,11 @@ export const LendBorrowContainer = () => {
   useEffect(() => {
     dispatch(fetchLendBorrow());
   }, [dispatch]);
+
+  // Live updates (#13): a shared record or a linked settlement changed.
+  useSignal((s) => {
+    if (s.t === 'lb' || s.t === 'group' || s.t === 'resync') dispatch(fetchLendBorrow({ isBackground: true }));
+  });
 
   // Lock outer main scroll container when inside transaction detail page so ONLY transactions can scroll
   useEffect(() => {

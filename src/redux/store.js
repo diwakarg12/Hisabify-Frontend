@@ -7,6 +7,7 @@ import requestReducer from './requestSlice';
 import messageReducer from './messageSlice'
 import balanceReducer from './balanceSlice';
 import lendBorrowReducer from './lendBorrowSlice';
+import notificationReducer from './notificationSlice';
 import { balanceListener } from './balanceListeners';
 import { setOnSessionEnded } from '../api/client';
 
@@ -18,6 +19,7 @@ const appReducer = combineReducers({
     message: messageReducer,
     balance: balanceReducer,
     lendBorrow: lendBorrowReducer,
+    notification: notificationReducer,
 });
 
 // When a session is over, every slice goes back to its initial state in one

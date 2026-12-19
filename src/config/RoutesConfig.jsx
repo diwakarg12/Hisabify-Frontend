@@ -6,6 +6,7 @@ import WithAuthRoutes from "../helpers/withAuthRoutes";
 import { lazyWithRetry, prefetch } from "../helpers/lazyPage";
 import ChunkErrorBoundary from "../Component/Common/Lazy/ChunkErrorBoundary";
 import { PageSpinner } from "../Component/Common/Lazy/Spinner";
+import useRealtime from "../realtime/useRealtime";
 
 // Every page is its own chunk, loaded when first opened (#9).
 const loadLandingPage = () => import("../Component/Pages/LandingPage/LandingPage");
@@ -39,6 +40,9 @@ const RoutesConfig = () => {
   //#endregion
 
   //#region Component hooks
+  // Live updates while logged in (#13); does nothing when not set up.
+  useRealtime();
+
   // Once logged in, fetch the app shell and the Dashboard while the browser
   // is idle, so opening them doesn't wait for a download.
   React.useEffect(() => {

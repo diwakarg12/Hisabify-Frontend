@@ -10,7 +10,7 @@ import { RequestDailog, NotificationDialog, ScanAndPayModal } from '../Lazy/Lazy
 import usePolling from '../../../helpers/usePolling';
 import { FaBell, FaUserPlus, FaSignOutAlt, FaMoon, FaSun, FaChartPie, FaQrcode } from 'react-icons/fa';
 import { cldThumb } from '../../../helpers/cloudinaryUrl';
-import { api } from '../../../api/client';
+import { fetchNotificationCounts } from '../../../redux/notificationSlice';
 import { useTheme } from '../../../theme/useTheme';
 
 export const Header = () => {
@@ -22,21 +22,18 @@ export const Header = () => {
   const [openRequests, setOpenRequests] = useState(false);
   const [openNotifications, setOpenNotifications] = useState(false);
   const [openScanPay, setOpenScanPay] = useState(false);
-  const [unreadNotifs, setUnreadNotifs] = useState(0);
+  const unreadNotifs = useSelector((state) => state.notification.unreadCount);
+  const pendingInvites = useSelector((state) => state.notification.pendingInvites);
+  const live = useSelector((state) => state.notification.live);
   const { theme, setPref: setThemePref } = useTheme();
   const isDarkMode = theme === 'dark';
 
-  // Badge: only the unread count, every 30 s while the tab is visible (#9).
+  // Badges: unread notifications and pending invitations, every 30 s while
+  // the tab is visible (#9); every 5 min while live updates are connected,
+  // which refresh them at once on each signal (#13).
   usePolling(
-    async () => {
-      try {
-        const data = await api.get('/notification/unread-count', { background: true });
-        setUnreadNotifs(data.unreadCount || 0);
-      } catch {
-        // silent: the next check tries again
-      }
-    },
-    30000,
+    () => dispatch(fetchNotificationCounts()),
+    live ? 5 * 60 * 1000 : 30000,
     { enabled: Boolean(isAuthenticated) }
   );
 
@@ -104,19 +101,23 @@ export const Header = () => {
                 setOpenRequests(true);
                 dispatch(getReceivedRequests());
               }}
-              className="w-9 h-9 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text-primary)] flex items-center justify-center hover:border-[var(--brand)] transition-all"
               title="Group invitations"
+              aria-label={pendingInvites > 0 ? `Group invitations, ${pendingInvites} pending` : 'Group invitations'}
+              className="relative w-9 h-9 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text-primary)] flex items-center justify-center hover:border-[var(--brand)] transition-all"
             >
               <FaUserPlus className="w-4 h-4" />
+              {pendingInvites > 0 && (
+                <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center">
+                  {pendingInvites > 9 ? '9+' : pendingInvites}
+                </span>
+              )}
             </button>
             <RequestDailog open={openRequests} onClose={() => setOpenRequests(false)} />
 
             {/* Notifications */}
             <button
-              onClick={() => {
-                setOpenNotifications(true);
-                setUnreadNotifs(0);
-              }}
+              onClick={() => setOpenNotifications(true)}
+              aria-label={unreadNotifs > 0 ? `Notifications, ${unreadNotifs} unread` : 'Notifications'}
               className="relative w-9 h-9 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text-primary)] flex items-center justify-center hover:border-[var(--brand)] transition-all"
               title="Notifications"
             >
@@ -127,7 +128,15 @@ export const Header = () => {
                 </span>
               )}
             </button>
-            <NotificationDialog open={openNotifications} onClose={() => setOpenNotifications(false)} onUnreadChange={setUnreadNotifs} />
+            <NotificationDialog
+              open={openNotifications}
+              onClose={() => setOpenNotifications(false)}
+              onOpenRequests={() => {
+                setOpenNotifications(false);
+                setOpenRequests(true);
+                dispatch(getReceivedRequests());
+              }}
+            />
 
             {/* Profile Avatar */}
             <Link

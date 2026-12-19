@@ -1,6 +1,7 @@
 import React from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { reviewReceivedRequest, selectReceived } from '../../../redux/requestSlice';
+import { reviewReceivedRequest, selectReceived, getReceivedRequests } from '../../../redux/requestSlice';
+import { useSignal } from '../../../realtime/signals';
 import { getAllGroup } from '../../../redux/groupSlice';
 import RequestTile from './RequestTile';
 import Modal from '../Modal/Modal';
@@ -9,6 +10,11 @@ import { FaTimes, FaUserPlus } from 'react-icons/fa';
 export const RequestDailog = ({ open, onClose }) => {
   const dispatch = useDispatch();
   const requests = useSelector(selectReceived);
+
+  // An invitation arrived or was withdrawn while the list is open (#13).
+  useSignal((s) => {
+    if (open && (s.t === 'invite' || s.t === 'resync')) dispatch(getReceivedRequests());
+  });
 
   if (!open) return null;
 
