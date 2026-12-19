@@ -122,23 +122,49 @@ export const updatePhone = createAsyncThunk('updatePhone', async ({ phone, curre
     }
 });
 
-export const updateEmail = createAsyncThunk('updateEmail', async ({ email, currentPassword }, { rejectWithValue }) => {
+// Email change with a code sent to the new address (#12). The calling dialog
+// shows errors inline, so these thunks don't toast; the rejection carries
+// { message, status, details }.
+const rejectApi = (error, rejectWithValue) =>
+    rejectWithValue({ message: error.message, status: error.status, details: error.details || null });
+
+export const startEmailChange = createAsyncThunk('startEmailChange', async ({ newEmail, currentPassword }, { rejectWithValue }) => {
     try {
-        const result = await api.patch('/profile/update-email', { email, currentPassword });
-        toast.success("Email address updated successfully!");
-        return result;
+        return await api.post('/profile/email-change/start', { newEmail, currentPassword }, { background: true });
     } catch (error) {
-        showError(error, "Failed to update email address");
-        return rejectWithValue(error.message);
+        return rejectApi(error, rejectWithValue);
     }
 });
 
-// Every slice is cleared on deleteProfile.fulfilled (store.js).
-export const deleteProfile = createAsyncThunk('deleteProfile', async (_, { rejectWithValue }) => {
+export const confirmEmailChange = createAsyncThunk('confirmEmailChange', async ({ code }, { rejectWithValue }) => {
     try {
-        return await api.delete('/profile/delete');
+        const result = await api.post('/profile/email-change/confirm', { code }, { background: true });
+        toast.success("Email address updated");
+        return result;
     } catch (error) {
-        return rejectWithValue(error.message);
+        return rejectApi(error, rejectWithValue);
+    }
+});
+
+// Settings (#12). The caller updates the switch first and reverts on failure.
+export const updateSettings = createAsyncThunk('updateSettings', async (changes, { rejectWithValue }) => {
+    try {
+        return await api.patch('/profile/settings', changes, { background: true });
+    } catch (error) {
+        showError(error, "Couldn't save the setting");
+        return rejectApi(error, rejectWithValue);
+    }
+});
+
+// Needs the password (#12). Every slice is cleared on deleteProfile.fulfilled
+// (store.js). Errors (wrong password, open balances) are shown by the dialog.
+export const deleteProfile = createAsyncThunk('deleteProfile', async ({ currentPassword } = {}, { rejectWithValue }) => {
+    try {
+        const result = await api.delete('/profile/delete', { body: { currentPassword } });
+        toast.success("Your account has been deleted");
+        return result;
+    } catch (error) {
+        return rejectApi(error, rejectWithValue);
     }
 })
 
@@ -151,6 +177,17 @@ const authSlice = createSlice({
         // The API answered 401: the session expired, was revoked or the account
         // is gone. store.js clears every slice on this action.
         sessionEnded: () => {},
+        // Optimistic settings change (#12): { defaultCategory } or { notifications: {...} }.
+        setSettingsLocal: (state, action) => {
+            if (!state.user) return;
+            const current = state.user.settings || { defaultCategory: null, notifications: {} };
+            const { notifications, ...rest } = action.payload || {};
+            state.user.settings = {
+                ...current,
+                ...rest,
+                notifications: { ...(current.notifications || {}), ...(notifications || {}) },
+            };
+        },
     },
     extraReducers: (builder) => {
         builder
@@ -244,18 +281,14 @@ const authSlice = createSlice({
                 state.error = action.payload;
             })
 
-            //update-email
-            .addCase(updateEmail.pending, (state) => {
-                state.profileSaving = true;
+            //email change (#12)
+            .addCase(confirmEmailChange.fulfilled, (state, action) => {
+                if (action.payload?.user) state.user = action.payload.user;
             })
-            .addCase(updateEmail.fulfilled, (state, action) => {
-                state.profileSaving = false;
-                state.user = action.payload.user;
-                state.error = null;
-            })
-            .addCase(updateEmail.rejected, (state, action) => {
-                state.profileSaving = false;
-                state.error = action.payload;
+
+            //settings (#12): applied first by setSettingsLocal, confirmed here
+            .addCase(updateSettings.fulfilled, (state, action) => {
+                if (state.user && action.payload?.settings) state.user.settings = action.payload.settings;
             })
 
             //update-phone
@@ -282,12 +315,11 @@ const authSlice = createSlice({
                 state.isAuthenticated = false;
                 state.error = null;
             })
-            .addCase(deleteProfile.rejected, (state, action) => {
+            .addCase(deleteProfile.rejected, (state) => {
                 state.authLoading = false;
-                state.error = action.payload;
             })
     }
 });
 
-export const { sessionEnded } = authSlice.actions;
+export const { sessionEnded, setSettingsLocal } = authSlice.actions;
 export default authSlice.reducer;

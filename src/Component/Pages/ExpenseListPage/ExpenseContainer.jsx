@@ -13,6 +13,7 @@ import EmptyState from '../../Common/Primitives/EmptyState';
 import { AddExpenseModal, SettleUpModal } from '../../Common/Lazy/LazyModals';
 import GroupBalancesPanel from '../../Common/Balances/GroupBalancesPanel';
 import { fetchGroupBalances, toMonthKey } from '../../../redux/balanceSlice';
+import { getAllGroup } from '../../../redux/groupSlice';
 import usePolling from '../../../helpers/usePolling';
 import { useConfirm } from '../../Common/Modal/ConfirmDialogContext';
 import Modal from '../../Common/Modal/Modal';
@@ -52,7 +53,12 @@ export const ExpenseContainer = () => {
   const confirm = useConfirm();
 
   const { user } = useSelector((state) => state.auth);
-  const { groups = [] } = useSelector((state) => state.group);
+  const { groups = [], groupsStatus } = useSelector((state) => state.group);
+  // A group page opened directly (link, reload) has no group list yet;
+  // Settle up and the category filter need it (#11 leftover, fixed in #12).
+  useEffect(() => {
+    if (groupId && groupsStatus === 'idle') dispatch(getAllGroup());
+  }, [dispatch, groupId, groupsStatus]);
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   // Only the selected month is loaded (#9).

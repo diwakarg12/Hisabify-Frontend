@@ -17,6 +17,9 @@ const formatTimeAgo = (dateString) => {
   return `${days}d ago`;
 };
 
+// Readable badge text for actions added in #12 (others show as stored).
+const BADGE_LABELS = { LEFT: 'LEFT GROUP', OWNER_CHANGED: 'NEW OWNER' };
+
 const NotificationTile = ({
   message,
   title,
@@ -47,6 +50,7 @@ const NotificationTile = ({
     if (actionText === 'UPDATED') return 'bg-blue-500/10 text-blue-600 dark:text-blue-300 border-blue-500/30';
     if (actionText === 'DELETED') return 'bg-[var(--negative-bg)] text-[var(--negative)] border-[var(--negative)]/30';
     if (actionText === 'SETTLED') return 'bg-[var(--positive-bg)] text-[var(--positive)] border-[var(--positive)]/30';
+    if (actionText === 'OWNER_CHANGED') return 'bg-[var(--brand-light)] text-[var(--brand)] border-[var(--brand)]/30';
     return 'bg-[var(--surface-2)] text-[var(--text-secondary)] border-[var(--border)]';
   };
 
@@ -71,7 +75,7 @@ const NotificationTile = ({
                 Settled
               </>
             ) : (
-              actionText
+              BADGE_LABELS[actionText] || actionText
             )}
           </span>
           <span className="text-[11px] text-[var(--text-muted)]">{displayTime}</span>

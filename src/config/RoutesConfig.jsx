@@ -19,6 +19,7 @@ const ExpenseContainer = lazyWithRetry(() => import("../Component/Pages/ExpenseL
 const LendBorrowContainer = lazyWithRetry(() => import("../Component/Pages/LendBorrowPage/LendBorrowContainer"));
 const Contact = lazyWithRetry(() => import("../Component/Pages/Contact/Contact"));
 const Setting = lazyWithRetry(() => import("../Component/Pages/Setting/Setting"));
+const ExportPrint = lazyWithRetry(() => import("../Component/Pages/ExportPrint/ExportPrint"));
 const NotFound = lazyWithRetry(() => import("../Component/NotFound"));
 const Home = lazyWithRetry(() => import("../Component/Pages/Home/Home"));
 const ResetPassword = lazyWithRetry(() => import("../Component/Common/ResetPassword/ResetPassword"));
@@ -149,6 +150,15 @@ const RoutesConfig = () => {
           <LandingPage>
             <Setting />
           </LandingPage>
+        </WithAuthRoutes>
+      ),
+    },
+    {
+      // Printable export (#12): no app header or menu.
+      path: "/export/print",
+      element: (
+        <WithAuthRoutes>
+          <ExportPrint />
         </WithAuthRoutes>
       ),
     },

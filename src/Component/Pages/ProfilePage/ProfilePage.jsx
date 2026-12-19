@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { updateProfile, updateEmail, updatePhone, logout } from '../../../redux/authSlice';
+import { updateProfile, updatePhone, logout } from '../../../redux/authSlice';
+import EmailChangeModal from '../../Common/Account/EmailChangeModal';
 import Card from '../../Common/Primitives/Card';
 import Button from '../../Common/Primitives/Button';
 import Input from '../../Common/Primitives/Input';
@@ -26,9 +27,10 @@ export const ProfilePage = () => {
 
   const [editable, setEditable] = useState(false);
   const [userData, setUserData] = useState(user || {});
-  const [emailUpdate, setEmailUpdate] = useState(false);
+  // Email changes go through the emailed-code dialog (#12).
+  const [emailOpen, setEmailOpen] = useState(false);
   const [phoneUpdate, setPhoneUpdate] = useState(false);
-  // Email/phone changes must be confirmed with the current password.
+  // Phone changes must be confirmed with the current password.
   const [currentPassword, setCurrentPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -79,23 +81,12 @@ export const ProfilePage = () => {
     setPasswordError('');
   };
 
-  const handleEmailSave = async () => {
-    if (!requirePassword()) return;
-    try {
-      await dispatch(updateEmail({ email: userData.email, currentPassword })).unwrap();
-      setEmailUpdate(false);
-      if (!phoneUpdate) resetCredentialEdit();
-    } catch {
-      // Toast handles error feedback
-    }
-  };
-
   const handlePhoneSave = async () => {
     if (!requirePassword()) return;
     try {
       await dispatch(updatePhone({ phone: userData.phone, currentPassword })).unwrap();
       setPhoneUpdate(false);
-      if (!emailUpdate) resetCredentialEdit();
+      resetCredentialEdit();
     } catch {
       // Toast handles error feedback
     }
@@ -167,7 +158,7 @@ export const ProfilePage = () => {
             <h3 className="text-2xl font-extrabold text-[var(--text-primary)] text-center">
               {userData.firstName} {userData.lastName}
             </h3>
-            <p className="text-sm font-medium text-[var(--text-secondary)] text-center">{userData.email}</p>
+            <p className="text-sm font-medium text-[var(--text-secondary)] text-center">{user?.email}</p>
             <span className="inline-block px-3.5 py-1 rounded-full bg-[var(--brand-light)] text-[var(--brand)] text-xs font-bold text-center mt-2 shadow-sm">
               Active account
             </span>
@@ -200,22 +191,23 @@ export const ProfilePage = () => {
             disabled={!editable}
           />
 
-          {/* Email field with standalone inline save */}
+          {/* Email: changed through the emailed-code dialog (#12) */}
           <div className="relative">
             <Input
               label="Email address"
               name="email"
-              value={userData.email || ''}
-              onChange={handleChange}
-              disabled={!emailUpdate}
+              value={user?.email || ''}
+              readOnly
+              disabled
               leftIcon={FaEnvelope}
               rightElement={
                 <button
                   type="button"
-                  onClick={emailUpdate ? handleEmailSave : () => setEmailUpdate(true)}
+                  onClick={() => setEmailOpen(true)}
+                  data-testid="profile-change-email"
                   className="text-xs font-bold text-[var(--brand)] hover:underline px-1 py-0.5"
                 >
-                  {emailUpdate ? 'Save' : 'Update'}
+                  Update
                 </button>
               }
             />
@@ -243,7 +235,7 @@ export const ProfilePage = () => {
             />
           </div>
 
-          {(emailUpdate || phoneUpdate) && (
+          {phoneUpdate && (
             <Input
               label="Current password"
               name="currentPassword"
@@ -256,7 +248,7 @@ export const ProfilePage = () => {
               }}
               leftIcon={FaLock}
               error={passwordError}
-              helperText="Required to change your email or phone number"
+              helperText="Required to change your phone number"
             />
           )}
         </Card>
@@ -346,6 +338,8 @@ export const ProfilePage = () => {
       </Card>
 
       {/* Bottom Save Profile Button */}
+      <EmailChangeModal open={emailOpen} onClose={() => setEmailOpen(false)} />
+
       {editable && (
         <div className="flex justify-end gap-3 pt-4 border-t border-[var(--border)] animate-fadeIn">
           <Button variant="secondary" onClick={() => setEditable(false)}>

@@ -14,7 +14,8 @@ import AddTeam from '../../Common/AddTeam/AddTeam';
 import Invite from '../../Common/Invite/Invite';
 import { AddExpenseModal, SettleUpModal } from '../../Common/Lazy/LazyModals';
 import { useConfirm } from '../../Common/Modal/ConfirmDialogContext';
-import { FaPlus, FaUsers, FaUserPlus, FaEllipsisV, FaTrashAlt, FaPen, FaCalendarAlt } from 'react-icons/fa';
+import LeaveGroupDialog from '../../Common/Account/LeaveGroupDialog';
+import { FaPlus, FaUsers, FaUserPlus, FaEllipsisV, FaTrashAlt, FaPen, FaCalendarAlt, FaSignOutAlt } from 'react-icons/fa';
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -41,6 +42,8 @@ export const TeamList = () => {
   const [openSettle, setOpenSettle] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
   const [deletableGroup, setDeletableGroup] = useState(null);
+  // Group being left (#12), or null.
+  const [leavingGroup, setLeavingGroup] = useState(null);
 
   // Month & Year Selector state (defaulting to current month/year)
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
@@ -232,6 +235,17 @@ export const TeamList = () => {
                               <span>Edit group</span>
                             </button>
                           )}
+                          <button
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setLeavingGroup(group);
+                            }}
+                            data-testid="leave-group"
+                            className="w-full px-3.5 py-2.5 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--surface-2)] flex items-center gap-2"
+                          >
+                            <FaSignOutAlt className="w-3.5 h-3.5 text-[var(--text-secondary)] shrink-0" />
+                            <span>Leave group</span>
+                          </button>
                           {isOwner && (
                             <button
                               onClick={() => {
@@ -393,6 +407,15 @@ export const TeamList = () => {
           defaultToKey={openSettle.toKey || undefined}
         />
       )}
+
+      {/* Leave group (#12) */}
+      <LeaveGroupDialog
+        open={Boolean(leavingGroup)}
+        group={leavingGroup}
+        userId={user?._id}
+        onClose={() => setLeavingGroup(null)}
+        onSettle={(groupId) => setOpenSettle({ groupId, fromKey: null, toKey: null })}
+      />
     </div>
   );
 };

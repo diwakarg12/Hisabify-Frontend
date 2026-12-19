@@ -109,6 +109,22 @@ export const deleteGroup = createAsyncThunk(
 );
 
 
+// Leave a group (#12). newOwnerId: only when the owner leaves and picked
+// someone; otherwise the server hands over to the longest-standing member.
+// Errors (open balance) are shown by the dialog.
+export const leaveGroup = createAsyncThunk(
+    'leaveGroup',
+    async ({ groupId, newOwnerId = null }, { rejectWithValue }) => {
+        try {
+            const result = await api.post(`/group/leave/${groupId}`, newOwnerId ? { newOwnerId } : {});
+            toast.success(result?.message || "You left the group");
+            return { groupId, newOwnerId: result?.newOwnerId || null };
+        } catch (error) {
+            return rejectWithValue({ message: error.message, status: error.status });
+        }
+    }
+);
+
 export const getAllGroup = createAsyncThunk(
     'getAllGroup',
     async (_, { rejectWithValue }) => {
@@ -255,6 +271,13 @@ const groupSlice = createSlice({
             .addCase(deleteGroup.rejected, (state, action) => {
                 state.groupLoading = false;
                 state.error = action.payload;
+            })
+
+            //LeaveGroup (#12)
+            .addCase(leaveGroup.fulfilled, (state, action) => {
+                state.groups = state.groups.filter(
+                    group => String(group._id) !== String(action.payload?.groupId)
+                );
             })
 
             // Cleared on logout / session end by the root reducer (store.js).

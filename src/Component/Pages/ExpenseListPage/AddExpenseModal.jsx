@@ -35,10 +35,18 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
   const { groups = [] } = useSelector((state) => state.group);
   const { user } = useSelector((state) => state.auth);
 
+  // Starting category: for a personal expense the account's default (#12
+  // Settings), otherwise the last one used on this device.
+  const preferredCategory = user?.settings?.defaultCategory || null;
+  const startCategory = React.useCallback(
+    () => (!defaultGroupId && preferredCategory) || localStorage.getItem('last_category') || 'foodDining',
+    [defaultGroupId, preferredCategory]
+  );
+
   // Form State
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState(localStorage.getItem('last_category') || 'foodDining');
+  const [category, setCategory] = useState(startCategory);
   const [selectedGroup, setSelectedGroup] = useState(defaultGroupId || '');
   // Payer is stored as a party key ('u:<userId>' | 'd:<dummyId>') so users and guests never collide.
   const [paidBy, setPaidBy] = useState(userKey(user?._id) || '');
@@ -74,7 +82,7 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
       } else {
         setAmount('');
         setDescription('');
-        setCategory(localStorage.getItem('last_category') || 'foodDining');
+        setCategory(startCategory());
         setSelectedGroup(defaultGroupId || '');
         if (user?._id) setPaidBy(userKey(user._id));
         setDate(todayIST());
@@ -88,7 +96,7 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
       setErrors({});
       setReceiptError('');
     }
-  }, [isOpen, expenseToEdit, defaultGroupId, user]);
+  }, [isOpen, expenseToEdit, defaultGroupId, user, startCategory]);
 
   // Closing the modal cancels an upload in progress and frees the preview.
   const cancelReceiptUpload = () => {
