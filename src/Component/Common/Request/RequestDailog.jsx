@@ -40,7 +40,9 @@ export const RequestDailog = ({ open, onClose }) => {
         <div className="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between bg-[var(--surface-2)]">
           <div className="flex items-center gap-2">
             <FaUserPlus className="w-4 h-4 text-[var(--brand)]" />
-            <h3 id="requests-title" className="text-sm font-bold text-[var(--text-primary)]">Group invitations</h3>
+            <h3 id="requests-title" className="text-sm font-bold text-[var(--text-primary)]">
+              Group invitations
+            </h3>
           </div>
           <button
             onClick={onClose}
@@ -55,11 +57,7 @@ export const RequestDailog = ({ open, onClose }) => {
         <div className="p-4 max-h-80 overflow-y-auto space-y-3">
           {requests && requests.length > 0 ? (
             requests.map((request, index) => (
-              <RequestTile
-                key={request._id || index}
-                request={request}
-                handleRequestAction={handleRequestAction}
-              />
+              <RequestTile key={request._id || index} request={request} handleRequestAction={handleRequestAction} />
             ))
           ) : (
             <div className="text-center py-8 space-y-2">

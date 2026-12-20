@@ -25,7 +25,9 @@ const PartyBalanceList = ({ parties = [], monthLabel = null, onSettle, limit = 4
           <div className="min-w-0">
             <span className="text-[var(--text-primary)] font-medium block truncate max-w-[150px]">
               {partyDisplayName(p)}
-              {p.isFormer && !/^Former /.test(p.name) && <span className="text-[10px] text-[var(--text-muted)] font-normal"> (former)</span>}
+              {p.isFormer && !/^Former /.test(p.name) && (
+                <span className="text-[10px] text-[var(--text-muted)] font-normal"> (former)</span>
+              )}
             </span>
             {monthLabel && p.month && (
               <span className="text-[10px] text-[var(--text-muted)] block">

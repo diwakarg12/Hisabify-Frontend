@@ -31,11 +31,9 @@ export const Header = () => {
   // Badges: unread notifications and pending invitations, every 30 s while
   // the tab is visible (#9); every 5 min while live updates are connected,
   // which refresh them at once on each signal (#13).
-  usePolling(
-    () => dispatch(fetchNotificationCounts()),
-    live ? 5 * 60 * 1000 : 30000,
-    { enabled: Boolean(isAuthenticated) }
-  );
+  usePolling(() => dispatch(fetchNotificationCounts()), live ? 5 * 60 * 1000 : 30000, {
+    enabled: Boolean(isAuthenticated),
+  });
 
   // An explicit light/dark choice, remembered on this device (#11). Settings also offers "System".
   const toggleDarkMode = () => setThemePref(isDarkMode ? 'light' : 'dark');

@@ -24,11 +24,14 @@ const dismissedRecently = () => {
 };
 
 const rememberDismiss = () => {
-  try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch { /* storage blocked */ }
+  try {
+    localStorage.setItem(DISMISS_KEY, String(Date.now()));
+  } catch {
+    /* storage blocked */
+  }
 };
 
-const isStandalone = () =>
-  window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 const isIOSSafari = () => {
   const ua = navigator.userAgent;
@@ -99,9 +102,7 @@ export const PWAInstallPrompt = () => {
           <div>
             <h4 className="text-xs font-bold text-[var(--text-primary)]">Install HisabiFY App</h4>
             <p className="text-[11px] text-[var(--text-secondary)]">
-              {isIOS
-                ? "Tap Share ↗ and 'Add to Home Screen'"
-                : 'Get quick access from your home screen'}
+              {isIOS ? "Tap Share ↗ and 'Add to Home Screen'" : 'Get quick access from your home screen'}
             </p>
           </div>
         </div>

@@ -24,9 +24,7 @@ const UpdatePrompt = () => {
           <div className="w-10 h-10 rounded-xl bg-[var(--brand-light)] text-[var(--brand)] flex items-center justify-center shrink-0">
             <FaSyncAlt className="w-4 h-4" />
           </div>
-          <p className="text-xs font-semibold text-[var(--text-primary)]">
-            A new version of Hisabify is ready.
-          </p>
+          <p className="text-xs font-semibold text-[var(--text-primary)]">A new version of Hisabify is ready.</p>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           <button

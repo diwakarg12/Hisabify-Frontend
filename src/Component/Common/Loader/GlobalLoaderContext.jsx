@@ -1,5 +1,5 @@
-import React, { createContext, useState, useEffect, useRef } from "react";
-import FullScreenLoader from "./FullScreenLoader";
+import React, { createContext, useState, useEffect, useRef } from 'react';
+import FullScreenLoader from './FullScreenLoader';
 
 const GlobalLoaderContext = createContext({
   showLoader: () => {},
@@ -9,11 +9,11 @@ const GlobalLoaderContext = createContext({
 
 export const GlobalLoaderProvider = ({ children }) => {
   const [loading, setLoading] = useState(false);
-  const [loadingMessage, setLoadingMessage] = useState("Please wait...");
+  const [loadingMessage, setLoadingMessage] = useState('Please wait...');
   const activeRequestsRef = useRef(0);
   const safetyTimerRef = useRef(null);
 
-  const showLoader = (msg = "Please wait...") => {
+  const showLoader = (msg = 'Please wait...') => {
     activeRequestsRef.current += 1;
     setLoadingMessage(msg);
     setLoading(true);
@@ -53,7 +53,7 @@ export const GlobalLoaderProvider = ({ children }) => {
 
       const getHeaderVal = (h, key) => {
         if (!h) return null;
-        if (typeof h.get === "function") return h.get(key) || h.get(key.toLowerCase());
+        if (typeof h.get === 'function') return h.get(key) || h.get(key.toLowerCase());
         return h[key] || h[key.toLowerCase()] || h[key.toUpperCase()];
       };
 
@@ -62,13 +62,13 @@ export const GlobalLoaderProvider = ({ children }) => {
       // that show their own progress, e.g. image uploads (#7).
       const isBackground =
         config?.quiet === true ||
-        getHeaderVal(headers, "x-background-sync") === "true" ||
-        (typeof resource === "string" &&
-          (resource.includes("/notification/getAll") ||
-            resource.includes("/notification/unread-count") ||
-            resource.includes("/expense/stamp") ||
-            resource.includes("x-background-sync") ||
-            resource.includes("isBackground=true")));
+        getHeaderVal(headers, 'x-background-sync') === 'true' ||
+        (typeof resource === 'string' &&
+          (resource.includes('/notification/getAll') ||
+            resource.includes('/notification/unread-count') ||
+            resource.includes('/expense/stamp') ||
+            resource.includes('x-background-sync') ||
+            resource.includes('isBackground=true')));
 
       if (!isBackground) {
         showLoader();

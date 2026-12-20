@@ -7,9 +7,8 @@ export const THEME_CHOICES = ['system', 'light', 'dark'];
 const THEME_COLORS = { light: '#1F7A6C', dark: '#0F1115' };
 
 const listeners = new Set();
-const media = typeof window !== 'undefined' && window.matchMedia
-  ? window.matchMedia('(prefers-color-scheme: dark)')
-  : null;
+const media =
+  typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
 export const getThemePref = () => {
   try {
@@ -21,8 +20,7 @@ export const getThemePref = () => {
 };
 
 /** The theme actually shown: 'light' or 'dark'. */
-export const resolveTheme = (pref = getThemePref()) =>
-  pref === 'system' ? (media?.matches ? 'dark' : 'light') : pref;
+export const resolveTheme = (pref = getThemePref()) => (pref === 'system' ? (media?.matches ? 'dark' : 'light') : pref);
 
 export const applyTheme = (pref = getThemePref()) => {
   const theme = resolveTheme(pref);

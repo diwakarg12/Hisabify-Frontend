@@ -60,10 +60,7 @@ export const formatRelativeDate = (dateInput) => {
 
   // Standard fallback format: "26 Aug 2026"
   const day = date.getDate();
-  const monthNames = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-  ];
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const month = monthNames[date.getMonth()];
   const year = date.getFullYear();
 
@@ -89,10 +86,7 @@ export const formatOkCreditDate = (dateInput) => {
   if (diffDays === 1) return 'Yesterday';
 
   const day = date.getDate();
-  const monthNames = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-  ];
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const month = monthNames[date.getMonth()];
   const year = date.getFullYear();
 
@@ -115,7 +109,6 @@ export const formatTimeOnly = (dateInput) => {
   return `${hours}:${minutes} ${ampm}`;
 };
 
-
 /**
  * Format added on timestamp with date and time (e.g. 17 Sep 2026 at 2:30 PM)
  */
@@ -125,10 +118,7 @@ export const formatAddedOnDate = (dateInput) => {
   if (isNaN(date.getTime())) return '';
 
   const day = date.getDate();
-  const monthNames = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-  ];
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const month = monthNames[date.getMonth()];
   const year = date.getFullYear();
 
@@ -149,7 +139,6 @@ export const isExpenseUpdated = (expense) => {
   const updatedTime = new Date(expense.updatedAt).getTime();
   return !isNaN(updatedTime) && !isNaN(createdTime) && updatedTime - createdTime > 1000;
 };
-
 
 // ─── Expense dates (India time), mirrored from server/src/utils/dates.js ─────
 // Expense dates are "YYYY-MM-DD" strings. They can be from the 1st of last

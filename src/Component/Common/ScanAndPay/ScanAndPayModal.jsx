@@ -84,12 +84,14 @@ const useQrScanner = (active, onDecode) => {
             if (handled || cancelled) return;
             handled = true;
             if (onDecodeRef.current(decodedText) === false) {
-              resumeTimer = setTimeout(() => { handled = false; }, 1500);
+              resumeTimer = setTimeout(() => {
+                handled = false;
+              }, 1500);
             }
           },
           () => {
             // ignore scan frame errors
-          }
+          },
         );
         starting = false;
         if (cancelled) {
@@ -263,7 +265,7 @@ export const ScanAndPayModal = ({ open, onClose }) => {
         addExpense({
           data: payloadData,
           groupId: expenseType === 'group' ? selectedGroupId : null,
-        })
+        }),
       ).unwrap();
 
       handleCloseModal();
@@ -308,15 +310,15 @@ export const ScanAndPayModal = ({ open, onClose }) => {
                 {step === 'scan'
                   ? 'Scan & Pay via UPI'
                   : step === 'confirm'
-                  ? 'Confirm Payment Status'
-                  : 'Expense & Payment Details'}
+                    ? 'Confirm Payment Status'
+                    : 'Expense & Payment Details'}
               </h3>
               <p className="text-xs opacity-80">
                 {step === 'scan'
                   ? 'Scan GPay, PhonePe, Paytm or BharatPe QR'
                   : step === 'confirm'
-                  ? 'Did your UPI payment complete?'
-                  : 'Auto-filled from UPI QR Code'}
+                    ? 'Did your UPI payment complete?'
+                    : 'Auto-filled from UPI QR Code'}
               </p>
             </div>
           </div>
@@ -503,9 +505,9 @@ export const ScanAndPayModal = ({ open, onClose }) => {
               <div>
                 <h4 className="text-base font-extrabold text-[var(--text-primary)]">Did your payment complete?</h4>
                 <p className="text-xs text-[var(--text-secondary)] mt-1 max-w-xs mx-auto">
-                  Confirm whether your payment of{' '}
-                  <span className="font-extrabold text-[var(--brand)]">₹{amount}</span> to{' '}
-                  <span className="font-bold text-[var(--text-primary)]">{payeeName || upiId || 'Payee'}</span> succeeded in your UPI app.
+                  Confirm whether your payment of <span className="font-extrabold text-[var(--brand)]">₹{amount}</span>{' '}
+                  to <span className="font-bold text-[var(--text-primary)]">{payeeName || upiId || 'Payee'}</span>{' '}
+                  succeeded in your UPI app.
                 </p>
               </div>
 

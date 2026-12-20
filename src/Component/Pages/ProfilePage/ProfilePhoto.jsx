@@ -1,20 +1,27 @@
-import React, { useEffect, useRef, useState } from "react";
-import { FaCamera, FaUser } from "react-icons/fa";
-import { toast } from "react-toastify";
-import { uploadImage } from "../../../api/upload";
-import { cldThumb } from "../../../helpers/cloudinaryUrl";
+import React, { useEffect, useRef, useState } from 'react';
+import { FaCamera, FaUser } from 'react-icons/fa';
+import { toast } from 'react-toastify';
+import { uploadImage } from '../../../api/upload';
+import { cldThumb } from '../../../helpers/cloudinaryUrl';
 
 // The photo is shrunk and uploaded straight to Cloudinary when picked (#7);
 // only its URL is saved with the profile.
 const ProfilePhoto = ({ profile, setUserData, editable, onUploadingChange }) => {
   const fileInputRef = useRef(null);
   const uploadRef = useRef(null);
-  const [preview, setPreview] = useState("");
+  const [preview, setPreview] = useState('');
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => () => uploadRef.current?.abort(), []);
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
-  useEffect(() => { onUploadingChange?.(uploading); }, [uploading, onUploadingChange]);
+  useEffect(
+    () => () => {
+      if (preview) URL.revokeObjectURL(preview);
+    },
+    [preview],
+  );
+  useEffect(() => {
+    onUploadingChange?.(uploading);
+  }, [uploading, onUploadingChange]);
 
   const handleAvatarClick = () => {
     // Only allow changing photo when in Edit mode
@@ -26,7 +33,7 @@ const ProfilePhoto = ({ profile, setUserData, editable, onUploadingChange }) => 
 
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0];
-    e.target.value = "";
+    e.target.value = '';
     if (!file) return;
 
     const controller = new AbortController();
@@ -35,13 +42,13 @@ const ProfilePhoto = ({ profile, setUserData, editable, onUploadingChange }) => 
     setPreview(URL.createObjectURL(file));
     setUploading(true);
     try {
-      const url = await uploadImage(file, "avatar", { signal: controller.signal });
+      const url = await uploadImage(file, 'avatar', { signal: controller.signal });
       if (uploadRef.current !== controller) return;
       setUserData((prev) => ({ ...prev, profile: url }));
     } catch (err) {
-      if (uploadRef.current !== controller || err?.code === "ABORTED") return;
-      toast.error(err?.message || "Upload failed, please try again");
-      setPreview("");
+      if (uploadRef.current !== controller || err?.code === 'ABORTED') return;
+      toast.error(err?.message || 'Upload failed, please try again');
+      setPreview('');
     } finally {
       if (uploadRef.current === controller) {
         uploadRef.current = null;
@@ -58,9 +65,9 @@ const ProfilePhoto = ({ profile, setUserData, editable, onUploadingChange }) => 
         type="button"
         onClick={handleAvatarClick}
         disabled={!editable || uploading}
-        aria-label={editable ? "Change profile photo" : "Profile photo"}
+        aria-label={editable ? 'Change profile photo' : 'Profile photo'}
         className={`w-full h-full rounded-full overflow-hidden border-[3px] border-[var(--brand)] shadow-[var(--shadow-3d)] bg-[var(--surface-2)] flex items-center justify-center transition-transform duration-200 disabled:cursor-default ${
-          editable && !uploading ? "cursor-pointer hover:scale-[1.03]" : ""
+          editable && !uploading ? 'cursor-pointer hover:scale-[1.03]' : ''
         }`}
       >
         {shown ? (
@@ -94,13 +101,7 @@ const ProfilePhoto = ({ profile, setUserData, editable, onUploadingChange }) => 
         </button>
       )}
 
-      <input
-        type="file"
-        hidden
-        accept="image/*"
-        ref={fileInputRef}
-        onChange={handleFileChange}
-      />
+      <input type="file" hidden accept="image/*" ref={fileInputRef} onChange={handleFileChange} />
     </div>
   );
 };

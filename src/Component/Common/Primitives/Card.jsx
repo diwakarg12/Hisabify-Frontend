@@ -6,15 +6,7 @@ import React from 'react';
  * - Consistent 20px padding (desktop) / 16px (mobile)
  * - In-flow 3D depth shadow with inset light highlights
  */
-export const Card = ({
-  children,
-  className = '',
-  interactive = false,
-  onClick,
-  header,
-  footer,
-  ...props
-}) => {
+export const Card = ({ children, className = '', interactive = false, onClick, header, footer, ...props }) => {
   return (
     <div
       onClick={interactive ? onClick : undefined}

@@ -53,7 +53,9 @@ export const Tabs = ({ items, value, onChange, idBase, className = '', ariaLabel
             {t.count !== undefined && (
               <span
                 className={`ml-1.5 inline-flex items-center justify-center min-w-5 h-5 px-1 rounded-full text-[10px] tabular-nums ${
-                  active ? 'bg-[var(--brand-light)] text-[var(--brand)]' : 'bg-[var(--surface-1)] text-[var(--text-secondary)]'
+                  active
+                    ? 'bg-[var(--brand-light)] text-[var(--brand)]'
+                    : 'bg-[var(--surface-1)] text-[var(--text-secondary)]'
                 }`}
               >
                 {t.count}

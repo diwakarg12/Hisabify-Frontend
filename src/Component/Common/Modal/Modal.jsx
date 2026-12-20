@@ -91,7 +91,9 @@ export const Modal = ({
       const target =
         initialFocusRef?.current ||
         box.querySelector('[data-autofocus]') ||
-        box.querySelector('input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled])') ||
+        box.querySelector(
+          'input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled])',
+        ) ||
         box.querySelector(FOCUSABLE);
       (target || box.querySelector('[role="dialog"]') || box).focus?.({ preventScroll: true });
     }, 0);
@@ -106,7 +108,7 @@ export const Modal = ({
       }
       if (e.key !== 'Tab' || !box) return;
       const items = [...box.querySelectorAll(FOCUSABLE)].filter(
-        (el) => el.offsetParent !== null || el === document.activeElement
+        (el) => el.offsetParent !== null || el === document.activeElement,
       );
       if (items.length === 0) {
         e.preventDefault();
@@ -189,7 +191,9 @@ export const Modal = ({
         </div>
       )}
       <div className={`flex-1 overflow-y-auto px-5 py-4 ${bodyClassName}`}>{children}</div>
-      {footer && <div className="px-5 py-3 border-t border-[var(--border)] flex items-center justify-end gap-2">{footer}</div>}
+      {footer && (
+        <div className="px-5 py-3 border-t border-[var(--border)] flex items-center justify-end gap-2">{footer}</div>
+      )}
     </div>
   ) : (
     children
@@ -208,9 +212,15 @@ export const Modal = ({
         (panel && sheet ? 'justify-center items-end sm:items-center sm:p-4' : 'justify-center items-center p-4')
       }`}
     >
-      {panel ? content : <DialogRole labelledBy={labelledBy} ariaLabel={ariaLabel}>{content}</DialogRole>}
+      {panel ? (
+        content
+      ) : (
+        <DialogRole labelledBy={labelledBy} ariaLabel={ariaLabel}>
+          {content}
+        </DialogRole>
+      )}
     </div>,
-    document.body
+    document.body,
   );
 };
 

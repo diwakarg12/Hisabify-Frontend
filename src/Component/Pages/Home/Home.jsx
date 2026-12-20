@@ -132,7 +132,8 @@ export const Home = () => {
           </h1>
 
           <p className="text-base md:text-lg text-[var(--text-secondary)] max-w-xl mx-auto lg:mx-0 leading-relaxed">
-            HisabiFY cuts through messy spreadsheets and unreadable charts. Split group bills standing at the table in under 10 seconds.
+            HisabiFY cuts through messy spreadsheets and unreadable charts. Split group bills standing at the table in
+            under 10 seconds.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-2">
@@ -185,9 +186,7 @@ export const Home = () => {
       <section id="features" className="py-16 bg-[var(--surface-1)] border-y border-[var(--border)]">
         <div className="max-w-7xl mx-auto px-4 md:px-8 space-y-12">
           <div className="text-center max-w-2xl mx-auto space-y-3">
-            <h2 className="text-2xl md:text-3xl font-bold text-[var(--text-primary)]">
-              Why people choose HisabiFY
-            </h2>
+            <h2 className="text-2xl md:text-3xl font-bold text-[var(--text-primary)]">Why people choose HisabiFY</h2>
             <p className="text-sm text-[var(--text-secondary)]">
               Designed around one primary rule: clear figures, phone-first splits, zero guesswork.
             </p>
@@ -198,11 +197,10 @@ export const Home = () => {
               <div className="w-12 h-12 rounded-xl bg-[var(--brand-light)] text-[var(--brand)] flex items-center justify-center font-bold">
                 <FaMobileAlt className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-bold text-[var(--text-primary)]">
-                10-second bill logging
-              </h3>
+              <h3 className="text-lg font-bold text-[var(--text-primary)]">10-second bill logging</h3>
               <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                Keypad opens instantly. Categories and splits default automatically so you log expenses before leaving the counter.
+                Keypad opens instantly. Categories and splits default automatically so you log expenses before leaving
+                the counter.
               </p>
             </Card>
 
@@ -210,11 +208,10 @@ export const Home = () => {
               <div className="w-12 h-12 rounded-xl bg-[var(--positive-bg)] text-[var(--positive)] flex items-center justify-center font-bold">
                 <FaExchangeAlt className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-bold text-[var(--text-primary)]">
-                Unambiguous balances
-              </h3>
+              <h3 className="text-lg font-bold text-[var(--text-primary)]">Unambiguous balances</h3>
               <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                Color-coded money semantics mean green is always what you're owed and red is always what you owe. No generic confusion.
+                Color-coded money semantics mean green is always what you're owed and red is always what you owe. No
+                generic confusion.
               </p>
             </Card>
 
@@ -222,11 +219,10 @@ export const Home = () => {
               <div className="w-12 h-12 rounded-xl bg-[var(--surface-2)] text-[var(--text-primary)] flex items-center justify-center font-bold">
                 <FaChartLine className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-bold text-[var(--text-primary)]">
-                Horizontal breakdown charts
-              </h3>
+              <h3 className="text-lg font-bold text-[var(--text-primary)]">Horizontal breakdown charts</h3>
               <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                No overlapping pie slices or 0% donut charts. Scannable horizontal bar lists group top categories cleanly.
+                No overlapping pie slices or 0% donut charts. Scannable horizontal bar lists group top categories
+                cleanly.
               </p>
             </Card>
           </div>
@@ -236,9 +232,7 @@ export const Home = () => {
       {/* 4. Numbered How-It-Works Sequence */}
       <section id="how-it-works" className="py-16 max-w-7xl mx-auto px-4 md:px-8 space-y-12">
         <div className="text-center max-w-2xl mx-auto space-y-3">
-          <h2 className="text-2xl md:text-3xl font-bold text-[var(--text-primary)]">
-            How it works
-          </h2>
+          <h2 className="text-2xl md:text-3xl font-bold text-[var(--text-primary)]">How it works</h2>
           <p className="text-sm text-[var(--text-secondary)]">
             Three simple steps to financial clarity with friends and roommates.
           </p>
@@ -281,11 +275,10 @@ export const Home = () => {
       <section id="security" className="py-12 bg-[var(--surface-1)] border-t border-[var(--border)]">
         <div className="max-w-4xl mx-auto px-4 text-center space-y-4">
           <FaLock className="w-8 h-8 text-[var(--brand)] mx-auto" />
-          <h2 className="text-xl font-bold text-[var(--text-primary)]">
-            Your expense data is private & encrypted
-          </h2>
+          <h2 className="text-xl font-bold text-[var(--text-primary)]">Your expense data is private & encrypted</h2>
           <p className="text-sm text-[var(--text-secondary)] max-w-xl mx-auto">
-            HisabiFY uses industry-standard JWT authentication and encrypted MongoDB storage. We never sell your spending habits or financial transactions.
+            HisabiFY uses industry-standard JWT authentication and encrypted MongoDB storage. We never sell your
+            spending habits or financial transactions.
           </p>
         </div>
       </section>

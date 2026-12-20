@@ -4,8 +4,18 @@
 export const KIND_LABELS = { expense: 'Expense', settlement: 'Settlement', lendBorrow: 'Lend & Borrow' };
 
 export const HEADERS = [
-  'Date', 'Type', 'Group', 'Description', 'Category', 'Amount (INR)',
-  'Paid by', 'Paid to', 'Lent / Borrowed', 'Person', 'Your share (INR)', 'Note',
+  'Date',
+  'Type',
+  'Group',
+  'Description',
+  'Category',
+  'Amount (INR)',
+  'Paid by',
+  'Paid to',
+  'Lent / Borrowed',
+  'Person',
+  'Your share (INR)',
+  'Note',
 ];
 
 export const rupees = (paise) => (Number.isFinite(paise) ? (paise / 100).toFixed(2) : '');
@@ -46,7 +56,11 @@ export const toCsv = (rows, categoryLabel) => {
 };
 
 export const exportFileName = (scopeTitle, from, to) => {
-  const slug = String(scopeTitle || 'export').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'export';
+  const slug =
+    String(scopeTitle || 'export')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'export';
   return `hisabify-${slug}-${from}${to && to !== from ? `-to-${to}` : ''}.csv`;
 };
 

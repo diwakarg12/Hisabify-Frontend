@@ -14,11 +14,24 @@ test('every built-in category is found by its id and its label', () => {
 
 test('old labels map to the built-in ids', () => {
   const old = {
-    'Food & Dining': 'foodDining', 'Rent & Bills': 'rent', 'Travel & Fuel': 'transport', Medical: 'health',
-    'Trip & Vacation': 'travel', 'Utilities & Bills': 'utilities', 'Medical & Health': 'health', 'Rent & Stay': 'rent',
-    'Health & Wellness': 'health', Miscellaneous: 'other', Restaurants: 'foodDining', shopping: 'shopping',
-    fooddining: 'foodDining', ' Groceries ': 'groceries', GROCERIES: 'groceries', settlement: 'settlement',
-    lentMoney: 'lentMoney', borrowedMoney: 'borrowedMoney',
+    'Food & Dining': 'foodDining',
+    'Rent & Bills': 'rent',
+    'Travel & Fuel': 'transport',
+    Medical: 'health',
+    'Trip & Vacation': 'travel',
+    'Utilities & Bills': 'utilities',
+    'Medical & Health': 'health',
+    'Rent & Stay': 'rent',
+    'Health & Wellness': 'health',
+    Miscellaneous: 'other',
+    Restaurants: 'foodDining',
+    shopping: 'shopping',
+    fooddining: 'foodDining',
+    ' Groceries ': 'groceries',
+    GROCERIES: 'groceries',
+    settlement: 'settlement',
+    lentMoney: 'lentMoney',
+    borrowedMoney: 'borrowedMoney',
   };
   for (const [k, v] of Object.entries(old)) assert.equal(id(k), v, k);
 });
@@ -30,7 +43,10 @@ test('empty → Other', () => {
 test('custom labels keep their text (no substring guessing)', () => {
   for (const v of ['Bookshelf', 'Snacks', 'Gym', 'Movie night', 'Foodies club']) {
     const i = C.categoryInfo(v);
-    assert.deepEqual([i.custom, i.label, i.color, i.key], [true, v, C.CUSTOM_COLOR, `custom:${C.normalizeCategory(v)}`]);
+    assert.deepEqual(
+      [i.custom, i.label, i.color, i.key],
+      [true, v, C.CUSTOM_COLOR, `custom:${C.normalizeCategory(v)}`],
+    );
   }
   assert.equal(C.isCustomCategory(''), false);
   assert.equal(C.isCustomCategory('Food & Dining'), false);
@@ -45,7 +61,10 @@ test('sameCategory', () => {
 
 test('options and suggestions', () => {
   assert.equal(C.CATEGORY_OPTIONS.length, C.CATEGORIES.length);
-  assert.equal(C.CATEGORY_OPTIONS.some((o) => o.value === 'settlement'), false);
+  assert.equal(
+    C.CATEGORY_OPTIONS.some((o) => o.value === 'settlement'),
+    false,
+  );
   assert.ok(C.DEFAULT_GROUP_CATEGORIES.every((d) => C.GROUP_CATEGORY_SUGGESTIONS.some((s) => s.name === d)));
 });
 
@@ -62,8 +81,15 @@ test('ids, labels and aliases never clash across categories', () => {
 
 test('display text: ids show the built-in name, group labels show as stored', () => {
   const exp = {
-    foodDining: 'Food & Dining', food: 'Food & Dining', groceries: 'Groceries', 'Rent & Bills': 'Rent & Bills',
-    Medical: 'Medical', 'Trip & Vacation': 'Trip & Vacation', Snacks: 'Snacks', '': 'Other', lentMoney: 'Lent',
+    foodDining: 'Food & Dining',
+    food: 'Food & Dining',
+    groceries: 'Groceries',
+    'Rent & Bills': 'Rent & Bills',
+    Medical: 'Medical',
+    'Trip & Vacation': 'Trip & Vacation',
+    Snacks: 'Snacks',
+    '': 'Other',
+    lentMoney: 'Lent',
     Entertainment: 'Entertainment',
   };
   for (const [k, v] of Object.entries(exp)) assert.equal(C.categoryInfo(k).display, v, k);

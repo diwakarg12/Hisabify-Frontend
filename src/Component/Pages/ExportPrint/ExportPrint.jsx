@@ -10,7 +10,9 @@ import { KIND_LABELS, totals } from '../../../helpers/csv';
 const money = (paise) => formatMoney((paise || 0) / 100);
 const monthLabel = (key) => {
   const m = /^(\d{4})-(\d{2})$/.exec(key || '');
-  return m ? new Date(Number(m[1]), Number(m[2]) - 1, 1).toLocaleString('en-IN', { month: 'long', year: 'numeric' }) : key;
+  return m
+    ? new Date(Number(m[1]), Number(m[2]) - 1, 1).toLocaleString('en-IN', { month: 'long', year: 'numeric' })
+    : key;
 };
 
 // Printable export (#12): a plain page without the app's header and menu.
@@ -25,10 +27,17 @@ const ExportPrint = () => {
 
   useEffect(() => {
     let alive = true;
-    api.get(`/export?${new URLSearchParams({ scope, from, to })}`)
-      .then((data) => { if (alive) setState({ status: 'ready', data, error: '' }); })
-      .catch((err) => { if (alive) setState({ status: 'error', data: null, error: err?.message || 'Export failed' }); });
-    return () => { alive = false; };
+    api
+      .get(`/export?${new URLSearchParams({ scope, from, to })}`)
+      .then((data) => {
+        if (alive) setState({ status: 'ready', data, error: '' });
+      })
+      .catch((err) => {
+        if (alive) setState({ status: 'error', data: null, error: err?.message || 'Export failed' });
+      });
+    return () => {
+      alive = false;
+    };
   }, [scope, from, to]);
 
   const rows = useMemo(() => state.data?.rows || [], [state.data]);
@@ -46,26 +55,60 @@ const ExportPrint = () => {
   return (
     <div className="min-h-screen bg-white text-black px-4 sm:px-8 py-6 print:p-0" data-testid="export-print-page">
       <div className="flex flex-wrap gap-2 mb-6 print:hidden">
-        <Button variant="secondary" icon={FaArrowLeft} onClick={() => navigate('/setting')}>Back to Settings</Button>
-        <Button icon={FaPrint} onClick={() => window.print()} disabled={state.status !== 'ready'}>Print / Save as PDF</Button>
+        <Button variant="secondary" icon={FaArrowLeft} onClick={() => navigate('/setting')}>
+          Back to Settings
+        </Button>
+        <Button icon={FaPrint} onClick={() => window.print()} disabled={state.status !== 'ready'}>
+          Print / Save as PDF
+        </Button>
       </div>
 
       {state.status === 'loading' && <p>Loading…</p>}
-      {state.status === 'error' && <p role="alert" className="text-red-700">{state.error}</p>}
+      {state.status === 'error' && (
+        <p role="alert" className="text-red-700">
+          {state.error}
+        </p>
+      )}
 
       {state.status === 'ready' && (
         <>
           <header className="mb-4">
             <h1 className="text-2xl font-bold">Hisabify: {state.data.title}</h1>
-            <p className="text-sm">{period}{state.data.generatedFor ? ` · ${state.data.generatedFor}` : ''}</p>
+            <p className="text-sm">
+              {period}
+              {state.data.generatedFor ? ` · ${state.data.generatedFor}` : ''}
+            </p>
           </header>
 
           <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5 text-sm">
-            <div><dt className="text-gray-600">Entries</dt><dd className="font-bold">{t.count}</dd></div>
-            <div><dt className="text-gray-600">{isGroup ? 'Group spending' : scope === 'all' ? 'Expenses (full amounts)' : 'Spending'}</dt><dd className="font-bold">{money(t.spentPaise)}</dd></div>
-            <div><dt className="text-gray-600">Your share</dt><dd className="font-bold">{money(t.mySharePaise)}</dd></div>
-            {!isGroup && <div><dt className="text-gray-600">Lent / borrowed</dt><dd className="font-bold">{money(t.lentPaise)} / {money(t.borrowedPaise)}</dd></div>}
-            {isGroup && <div><dt className="text-gray-600">Settled</dt><dd className="font-bold">{money(t.settledPaise)}</dd></div>}
+            <div>
+              <dt className="text-gray-600">Entries</dt>
+              <dd className="font-bold">{t.count}</dd>
+            </div>
+            <div>
+              <dt className="text-gray-600">
+                {isGroup ? 'Group spending' : scope === 'all' ? 'Expenses (full amounts)' : 'Spending'}
+              </dt>
+              <dd className="font-bold">{money(t.spentPaise)}</dd>
+            </div>
+            <div>
+              <dt className="text-gray-600">Your share</dt>
+              <dd className="font-bold">{money(t.mySharePaise)}</dd>
+            </div>
+            {!isGroup && (
+              <div>
+                <dt className="text-gray-600">Lent / borrowed</dt>
+                <dd className="font-bold">
+                  {money(t.lentPaise)} / {money(t.borrowedPaise)}
+                </dd>
+              </div>
+            )}
+            {isGroup && (
+              <div>
+                <dt className="text-gray-600">Settled</dt>
+                <dd className="font-bold">{money(t.settledPaise)}</dd>
+              </div>
+            )}
           </dl>
 
           {rows.length === 0 ? (
@@ -88,19 +131,34 @@ const ExportPrint = () => {
                 {rows.map((r, i) => (
                   <tr key={i} className="border-b border-gray-300 align-top break-inside-avoid">
                     <td className="py-1 pr-2 whitespace-nowrap">{r.date}</td>
-                    <td className="py-1 pr-2">{r.kind === 'lendBorrow' ? (r.direction === 'lent' ? 'Lent' : 'Borrowed') : KIND_LABELS[r.kind]}</td>
+                    <td className="py-1 pr-2">
+                      {r.kind === 'lendBorrow' ? (r.direction === 'lent' ? 'Lent' : 'Borrowed') : KIND_LABELS[r.kind]}
+                    </td>
                     {!isGroup && <td className="py-1 pr-2">{r.group}</td>}
-                    <td className="py-1 pr-2">{r.description}{r.note ? <span className="block text-gray-600">{r.note}</span> : null}</td>
+                    <td className="py-1 pr-2">
+                      {r.description}
+                      {r.note ? <span className="block text-gray-600">{r.note}</span> : null}
+                    </td>
                     <td className="py-1 pr-2">{r.kind === 'expense' ? categoryInfo(r.category).display : ''}</td>
-                    <td className="py-1 pr-2">{r.kind === 'lendBorrow' ? r.counterparty : r.kind === 'settlement' ? `${r.paidBy} → ${r.paidTo}` : r.paidBy}</td>
+                    <td className="py-1 pr-2">
+                      {r.kind === 'lendBorrow'
+                        ? r.counterparty
+                        : r.kind === 'settlement'
+                          ? `${r.paidBy} → ${r.paidTo}`
+                          : r.paidBy}
+                    </td>
                     <td className="py-1 pr-2 text-right whitespace-nowrap">{money(r.amountPaise)}</td>
-                    <td className="py-1 text-right whitespace-nowrap">{r.yourSharePaise === null || r.yourSharePaise === undefined ? '' : money(r.yourSharePaise)}</td>
+                    <td className="py-1 text-right whitespace-nowrap">
+                      {r.yourSharePaise === null || r.yourSharePaise === undefined ? '' : money(r.yourSharePaise)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
-          <p className="mt-4 text-[10px] text-gray-500">Made with Hisabify on {new Date().toLocaleDateString('en-IN')}.</p>
+          <p className="mt-4 text-[10px] text-gray-500">
+            Made with Hisabify on {new Date().toLocaleDateString('en-IN')}.
+          </p>
         </>
       )}
     </div>

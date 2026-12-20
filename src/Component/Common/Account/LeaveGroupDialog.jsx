@@ -13,10 +13,7 @@ const nameOf = (m) => `${m?.firstName || ''} ${m?.lastName || ''}`.trim() || 'Me
 const LeaveGroupDialog = ({ open, group, userId, onClose, onLeft, onSettle }) => {
   const dispatch = useDispatch();
   const isOwner = idOf(group?.createdBy) === String(userId);
-  const others = useMemo(
-    () => (group?.members || []).filter((m) => m && idOf(m) !== String(userId)),
-    [group, userId]
-  );
+  const others = useMemo(() => (group?.members || []).filter((m) => m && idOf(m) !== String(userId)), [group, userId]);
   const longest = others[0] ? idOf(others[0]) : '';
 
   const [newOwner, setNewOwner] = useState(longest);
@@ -25,7 +22,11 @@ const LeaveGroupDialog = ({ open, group, userId, onClose, onLeft, onSettle }) =>
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (open) { setNewOwner(longest); setError(''); setBlocked(false); }
+    if (open) {
+      setNewOwner(longest);
+      setError('');
+      setBlocked(false);
+    }
   }, [open, longest]);
 
   if (!group) return null;
@@ -50,26 +51,44 @@ const LeaveGroupDialog = ({ open, group, userId, onClose, onLeft, onSettle }) =>
 
   const footer = (
     <div className="flex gap-2 justify-end flex-wrap">
-      <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
+      <Button variant="secondary" onClick={onClose} disabled={busy}>
+        Cancel
+      </Button>
       {blocked && onSettle && !alone && (
-        <Button variant="secondary" onClick={() => { onClose(); onSettle(group._id); }}>Settle up</Button>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            onClose();
+            onSettle(group._id);
+          }}
+        >
+          Settle up
+        </Button>
       )}
       {!alone && (
-        <Button variant="danger" onClick={submit} isLoading={busy} data-testid="leave-group-confirm">Leave group</Button>
+        <Button variant="danger" onClick={submit} isLoading={busy} data-testid="leave-group-confirm">
+          Leave group
+        </Button>
       )}
     </div>
   );
 
   return (
-    <Modal open={open} onClose={busy ? () => {} : onClose} title={`Leave ${group.groupName}?`} footer={footer} size="sm">
+    <Modal
+      open={open}
+      onClose={busy ? () => {} : onClose}
+      title={`Leave ${group.groupName}?`}
+      footer={footer}
+      size="sm"
+    >
       <div className="space-y-4 text-sm text-[var(--text-secondary)]">
         {alone ? (
           <p>You're the only member. Delete the group instead.</p>
         ) : (
           <>
             <p>
-              You can leave once your balance in this group is settled. Expenses you added stay in the group and
-              show you as "Former member".
+              You can leave once your balance in this group is settled. Expenses you added stay in the group and show
+              you as "Former member".
             </p>
             {isOwner && (
               <label className="block space-y-1.5">
@@ -83,7 +102,8 @@ const LeaveGroupDialog = ({ open, group, userId, onClose, onLeft, onSettle }) =>
                 >
                   {others.map((m, i) => (
                     <option key={idOf(m)} value={idOf(m)}>
-                      {nameOf(m)}{i === 0 ? ' (longest in group)' : ''}
+                      {nameOf(m)}
+                      {i === 0 ? ' (longest in group)' : ''}
                     </option>
                   ))}
                 </select>
@@ -92,7 +112,11 @@ const LeaveGroupDialog = ({ open, group, userId, onClose, onLeft, onSettle }) =>
             )}
           </>
         )}
-        {error && <p role="alert" className="font-medium text-[var(--negative)]" data-testid="leave-group-error">{error}</p>}
+        {error && (
+          <p role="alert" className="font-medium text-[var(--negative)]" data-testid="leave-group-error">
+            {error}
+          </p>
+        )}
       </div>
     </Modal>
   );

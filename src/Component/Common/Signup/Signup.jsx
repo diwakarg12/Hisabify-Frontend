@@ -59,7 +59,8 @@ export const Signup = ({ setIsLogin }) => {
       }
     } catch (err) {
       setLoading(false);
-      const message = typeof err === 'string' ? err : err?.message || 'Could not register account. Please check inputs.';
+      const message =
+        typeof err === 'string' ? err : err?.message || 'Could not register account. Please check inputs.';
       setErrorMsg(message);
     }
   };
@@ -68,9 +69,7 @@ export const Signup = ({ setIsLogin }) => {
     <form onSubmit={handleSubmit} className="space-y-3 w-full max-h-[75vh] overflow-y-auto pr-1">
       <div>
         <h2 className="text-xl font-bold text-[var(--text-primary)]">Create your account</h2>
-        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-          Start splitting expenses with friends in seconds.
-        </p>
+        <p className="text-xs text-[var(--text-secondary)] mt-0.5">Start splitting expenses with friends in seconds.</p>
       </div>
 
       {errorMsg && (
@@ -113,7 +112,8 @@ export const Signup = ({ setIsLogin }) => {
           required
         />
         <p className="text-[11px] text-[var(--text-secondary)] mt-1">
-          Include country code (e.g. <span className="font-semibold text-[var(--brand)]">+91</span>) before your 10-digit mobile number.
+          Include country code (e.g. <span className="font-semibold text-[var(--brand)]">+91</span>) before your
+          10-digit mobile number.
         </p>
       </div>
 
@@ -131,9 +131,7 @@ export const Signup = ({ setIsLogin }) => {
       {/* Gender & DOB */}
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="text-xs font-semibold text-[var(--text-primary)] mb-1 block">
-            Gender
-          </label>
+          <label className="text-xs font-semibold text-[var(--text-primary)] mb-1 block">Gender</label>
           <select
             name="gender"
             value={form.gender}
@@ -147,9 +145,7 @@ export const Signup = ({ setIsLogin }) => {
         </div>
 
         <div>
-          <label className="text-xs font-semibold text-[var(--text-primary)] mb-1 block">
-            Date of birth
-          </label>
+          <label className="text-xs font-semibold text-[var(--text-primary)] mb-1 block">Date of birth</label>
           <input
             type="date"
             name="dob"

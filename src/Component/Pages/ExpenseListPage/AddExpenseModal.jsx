@@ -1,13 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { addExpense, editExpense } from '../../../redux/expenseSlice';
-import {
-  formatMoney,
-  todayIST,
-  toDateInput,
-  expenseDateRange,
-  checkExpenseDate,
-} from '../../../helpers/formatters';
+import { formatMoney, todayIST, toDateInput, expenseDateRange, checkExpenseDate } from '../../../helpers/formatters';
 import { parseRupeesToPaise, splitEqually, AMOUNT_ERROR } from '../../../helpers/money';
 import {
   userKey,
@@ -40,7 +34,7 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
   const preferredCategory = user?.settings?.defaultCategory || null;
   const startCategory = React.useCallback(
     () => (!defaultGroupId && preferredCategory) || localStorage.getItem('last_category') || 'foodDining',
-    [defaultGroupId, preferredCategory]
+    [defaultGroupId, preferredCategory],
   );
 
   // Form State
@@ -221,9 +215,7 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
       payload.createdBy = user?._id;
       payload.createdFor = user?._id;
     } else {
-      const splitwith = members.map((m) =>
-        m.isDummy ? { dummyId: m.dummyId, name: m.firstName } : { userId: m._id }
-      );
+      const splitwith = members.map((m) => (m.isDummy ? { dummyId: m.dummyId, name: m.firstName } : { userId: m._id }));
       const payerKey = paidBy || userKey(user?._id);
 
       if (!isEditMode) {
@@ -249,7 +241,7 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
             data: payload,
             isPersonal: !selectedGroup,
             groupId: selectedGroup || null,
-          })
+          }),
         ).unwrap();
       } else {
         await dispatch(addExpense({ groupId: selectedGroup || null, data: payload })).unwrap();
@@ -358,9 +350,7 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
                 <FaLock className="w-3 h-3 text-[var(--brand)]" /> Amount cannot be changed after creation
               </p>
             )}
-            {errors.amount && (
-              <p className="text-xs font-medium text-[var(--negative)] mt-1">{errors.amount}</p>
-            )}
+            {errors.amount && <p className="text-xs font-medium text-[var(--negative)] mt-1">{errors.amount}</p>}
           </div>
 
           {/* Description */}
@@ -473,9 +463,7 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
                 onChange={(e) => setDate(e.target.value)}
                 className="tactile-input w-full h-11 px-3 text-sm font-medium"
               />
-              {errors.date && (
-                <p className="text-xs font-medium text-[var(--negative)] mt-1">{errors.date}</p>
-              )}
+              {errors.date && <p className="text-xs font-medium text-[var(--negative)] mt-1">{errors.date}</p>}
             </div>
 
             <div>
@@ -485,12 +473,8 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
               <label
                 className={`tactile-input w-full h-11 px-3 text-xs flex items-center justify-center gap-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] ${receiptUploading ? 'cursor-wait' : 'cursor-pointer'}`}
               >
-                {receiptThumb && (
-                  <img src={receiptThumb} alt="" className="w-7 h-7 rounded object-cover shrink-0" />
-                )}
-                <span>
-                  {receiptUploading ? 'Uploading…' : receiptImage ? 'Receipt attached ✓' : 'Upload receipt'}
-                </span>
+                {receiptThumb && <img src={receiptThumb} alt="" className="w-7 h-7 rounded object-cover shrink-0" />}
+                <span>{receiptUploading ? 'Uploading…' : receiptImage ? 'Receipt attached ✓' : 'Upload receipt'}</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -508,25 +492,15 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
                   {receiptUploading ? 'Cancel upload' : 'Remove receipt'}
                 </button>
               )}
-              {receiptError && (
-                <p className="text-xs font-medium text-[var(--negative)] mt-1">{receiptError}</p>
-              )}
+              {receiptError && <p className="text-xs font-medium text-[var(--negative)] mt-1">{receiptError}</p>}
             </div>
           </div>
 
-          {errors.submit && (
-            <p className="text-xs text-[var(--negative)] font-medium text-center">{errors.submit}</p>
-          )}
+          {errors.submit && <p className="text-xs text-[var(--negative)] font-medium text-center">{errors.submit}</p>}
 
           {/* Action Button */}
           <div className="pt-2">
-            <Button
-              type="submit"
-              variant="primary"
-              fullWidth
-              isLoading={isSubmitting}
-              disabled={receiptUploading}
-            >
+            <Button type="submit" variant="primary" fullWidth isLoading={isSubmitting} disabled={receiptUploading}>
               {receiptUploading ? 'Uploading receipt…' : 'Save expense'}
             </Button>
           </div>
@@ -537,4 +511,3 @@ export const AddExpenseModal = ({ isOpen, onClose, defaultGroupId = null, expens
 };
 
 export default AddExpenseModal;
-

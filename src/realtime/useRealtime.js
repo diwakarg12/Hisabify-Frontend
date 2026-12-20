@@ -39,7 +39,11 @@ export default function useRealtime() {
         url: pusherUrl(config),
         channel,
         authorize: async (socketId, channelName) => {
-          const res = await api.post('/realtime/auth', { socket_id: socketId, channel_name: channelName }, { background: true });
+          const res = await api.post(
+            '/realtime/auth',
+            { socket_id: socketId, channel_name: channelName },
+            { background: true },
+          );
           return res.auth;
         },
         onSignal: (s) => {

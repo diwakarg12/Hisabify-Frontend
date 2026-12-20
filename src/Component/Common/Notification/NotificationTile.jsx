@@ -57,26 +57,15 @@ const INVITE_DONE = { accepted: 'Accepted', rejected: 'Declined' };
  *  - onAnswerInvite('accepted' | 'rejected'): for a pending INVITED one
  *  - answering: an invite answer is on its way
  */
-const NotificationTile = ({
-  notification,
-  onOpen,
-  onMarkRead,
-  onDelete,
-  onAnswerInvite,
-  answering = false,
-}) => {
+const NotificationTile = ({ notification, onOpen, onMarkRead, onDelete, onAnswerInvite, answering = false }) => {
   const { message, title, action, sender, createdAt, isRead, amount, item, teamName, adderName, time, invitationId } =
     notification;
-  const senderName = sender
-    ? `${sender.firstName} ${sender.lastName || ''}`.trim()
-    : adderName || 'Group Member';
+  const senderName = sender ? `${sender.firstName} ${sender.lastName || ''}`.trim() : adderName || 'Group Member';
 
   const actionText = action || (amount ? 'ADDED' : 'UPDATED');
   const displayMessage =
     message ||
-    `${teamName ? `${teamName}: ` : ''}${senderName} ${
-      amount ? `added ₹${amount} for ${item}` : 'updated an expense'
-    }`;
+    `${teamName ? `${teamName}: ` : ''}${senderName} ${amount ? `added ₹${amount} for ${item}` : 'updated an expense'}`;
   const displayTime = createdAt ? formatTimeAgo(createdAt) : time || 'recently';
   const unread = isRead === false;
 
@@ -101,7 +90,8 @@ const NotificationTile = ({
             <span className="flex items-center justify-between gap-1 mb-0.5">
               <span
                 className={`text-[10px] font-bold px-1.5 py-0.5 rounded border inline-flex items-center gap-1 ${
-                  BADGE_COLORS[actionText] || 'bg-[var(--surface-2)] text-[var(--text-secondary)] border-[var(--border)]'
+                  BADGE_COLORS[actionText] ||
+                  'bg-[var(--surface-2)] text-[var(--text-secondary)] border-[var(--border)]'
                 }`}
               >
                 {actionText === 'SETTLED' ? (
@@ -155,7 +145,6 @@ const NotificationTile = ({
             <FaTimes className="w-3 h-3" />
           </button>
         </div>
-
       </div>
 
       {inviteStatus === 'pending' && onAnswerInvite && (

@@ -31,7 +31,10 @@ export const Input = ({
   return (
     <div className={`flex flex-col gap-1.5 w-full ${className}`}>
       {label && (
-        <label htmlFor={id} className="text-sm font-semibold text-[var(--text-primary)] flex items-center justify-between">
+        <label
+          htmlFor={id}
+          className="text-sm font-semibold text-[var(--text-primary)] flex items-center justify-between"
+        >
           <span>
             {label} {required && <span className="text-[var(--negative)]">*</span>}
           </span>
@@ -67,17 +70,18 @@ export const Input = ({
           {...props}
         />
 
-        {rightElement && (
-          <div className="absolute right-3 flex items-center">
-            {rightElement}
-          </div>
-        )}
+        {rightElement && <div className="absolute right-3 flex items-center">{rightElement}</div>}
       </div>
 
       {error ? (
         <span id={errorId} className="text-xs font-medium text-[var(--negative)] flex items-center gap-1 mt-0.5">
           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+            />
           </svg>
           {error}
         </span>

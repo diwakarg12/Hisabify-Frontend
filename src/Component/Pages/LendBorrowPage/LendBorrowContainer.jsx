@@ -4,11 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { fetchLendBorrow, deleteLendBorrow } from '../../../redux/lendBorrowSlice';
 import { useSignal } from '../../../realtime/signals';
 import { summarizeContacts, contactKeyFromParam, whatsappUrl } from '../../../helpers/lendBorrow';
-import {
-  formatMoney,
-  formatOkCreditDate,
-  formatTimeOnly,
-} from '../../../helpers/formatters';
+import { formatMoney, formatOkCreditDate, formatTimeOnly } from '../../../helpers/formatters';
 import Card from '../../Common/Primitives/Card';
 import Button from '../../Common/Primitives/Button';
 import Input from '../../Common/Primitives/Input';
@@ -89,17 +85,17 @@ export const LendBorrowContainer = () => {
   }, [selectedPersonKey]);
 
   // Contacts with totals and running balances (helpers/lendBorrow.js).
-  const { byKey: contactsMap, totalYouWillGet, totalYouWillGive } = useMemo(
-    () => summarizeContacts(records),
-    [records]
-  );
+  const {
+    byKey: contactsMap,
+    totalYouWillGet,
+    totalYouWillGive,
+  } = useMemo(() => summarizeContacts(records), [records]);
 
   // Filtered contacts list
   const contactsList = useMemo(() => {
     return Object.values(contactsMap)
       .filter((c) => {
-        const matchesSearch =
-          !searchQuery.trim() || c.name.toLowerCase().includes(searchQuery.toLowerCase().trim());
+        const matchesSearch = !searchQuery.trim() || c.name.toLowerCase().includes(searchQuery.toLowerCase().trim());
 
         if (!matchesSearch) return false;
         if (statusFilter === 'get') return c.netBalance > 0;
@@ -160,7 +156,9 @@ export const LendBorrowContainer = () => {
   const openNewTransaction = (type = 'lent', contact = null) => {
     setRecordToEdit(null);
     setModalType(type);
-    setModalContact(contact ? { name: contact.name, userId: contact.userId || null, phone: contact.phone || null } : null);
+    setModalContact(
+      contact ? { name: contact.name, userId: contact.userId || null, phone: contact.phone || null } : null,
+    );
     setIsModalOpen(true);
   };
 
@@ -195,11 +193,11 @@ export const LendBorrowContainer = () => {
     let message = '';
     if (balance > 0) {
       message = `Hi ${activeContact.name}, your total due balance on Hisabify is ${exactMoney(
-        balance
+        balance,
       )}. Please settle it at your earliest convenience. Thank you!`;
     } else if (balance < 0) {
       message = `Hi ${activeContact.name}, I owe you a balance of ${exactMoney(
-        Math.abs(balance)
+        Math.abs(balance),
       )}. I will settle it soon. Thank you!`;
     } else {
       message = `Hi ${activeContact.name}, our account balance is completely settled (₹0). Thank you!`;
@@ -228,7 +226,11 @@ export const LendBorrowContainer = () => {
                   {formatMoney(totalYouWillGet)}
                 </div>
                 <p className="text-xs text-[var(--text-muted)] font-medium pt-0.5">
-                  You will collect from <strong className="text-[var(--text-primary)] font-semibold">{contactsList.filter(c => c.netBalance > 0).length}</strong> contact{contactsList.filter(c => c.netBalance > 0).length !== 1 ? 's' : ''}
+                  You will collect from{' '}
+                  <strong className="text-[var(--text-primary)] font-semibold">
+                    {contactsList.filter((c) => c.netBalance > 0).length}
+                  </strong>{' '}
+                  contact{contactsList.filter((c) => c.netBalance > 0).length !== 1 ? 's' : ''}
                 </p>
               </div>
 
@@ -253,7 +255,11 @@ export const LendBorrowContainer = () => {
                   {formatMoney(totalYouWillGive)}
                 </div>
                 <p className="text-xs text-[var(--text-muted)] font-medium pt-0.5">
-                  You have to give to <strong className="text-[var(--text-primary)] font-semibold">{contactsList.filter(c => c.netBalance < 0).length}</strong> contact{contactsList.filter(c => c.netBalance < 0).length !== 1 ? 's' : ''}
+                  You have to give to{' '}
+                  <strong className="text-[var(--text-primary)] font-semibold">
+                    {contactsList.filter((c) => c.netBalance < 0).length}
+                  </strong>{' '}
+                  contact{contactsList.filter((c) => c.netBalance < 0).length !== 1 ? 's' : ''}
                 </p>
               </div>
 
@@ -366,23 +372,23 @@ export const LendBorrowContainer = () => {
                             isGet
                               ? 'text-[var(--positive)]'
                               : isGive
-                              ? 'text-[var(--negative)]'
-                              : 'text-[var(--text-muted)]'
+                                ? 'text-[var(--negative)]'
+                                : 'text-[var(--text-muted)]'
                           }`}
                         >
                           {isGet
                             ? `+${formatMoney(contact.netBalance)}`
                             : isGive
-                            ? `-${formatMoney(Math.abs(contact.netBalance))}`
-                            : '₹0'}
+                              ? `-${formatMoney(Math.abs(contact.netBalance))}`
+                              : '₹0'}
                         </span>
                         <span
                           className={`text-[10px] font-black uppercase tracking-wider block ${
                             isGet
                               ? 'text-[var(--positive)]'
                               : isGive
-                              ? 'text-[var(--negative)]'
-                              : 'text-[var(--text-muted)]'
+                                ? 'text-[var(--negative)]'
+                                : 'text-[var(--text-muted)]'
                           }`}
                         >
                           {isGet ? 'You get' : isGive ? 'You give' : 'Settled'}
@@ -394,11 +400,15 @@ export const LendBorrowContainer = () => {
                     <div className="pt-2.5 border-t border-[var(--border)]/60 flex items-center justify-between text-xs text-[var(--text-secondary)]">
                       <div className="flex items-center gap-3 font-medium text-[11px]">
                         <span>
-                          Gave: <strong className="text-[var(--negative)] font-bold">{formatMoney(contact.lentTotal)}</strong>
+                          Gave:{' '}
+                          <strong className="text-[var(--negative)] font-bold">{formatMoney(contact.lentTotal)}</strong>
                         </span>
                         <span className="text-[var(--border-strong)]">•</span>
                         <span>
-                          Took: <strong className="text-[var(--positive)] font-bold">{formatMoney(contact.borrowedTotal)}</strong>
+                          Took:{' '}
+                          <strong className="text-[var(--positive)] font-bold">
+                            {formatMoney(contact.borrowedTotal)}
+                          </strong>
                         </span>
                       </div>
 
@@ -489,9 +499,7 @@ export const LendBorrowContainer = () => {
                   return (
                     <div
                       key={tx.id}
-                      className={`flex flex-col ${
-                        isLent ? 'items-end' : 'items-start'
-                      } space-y-1 animate-fadeIn`}
+                      className={`flex flex-col ${isLent ? 'items-end' : 'items-start'} space-y-1 animate-fadeIn`}
                     >
                       {/* Modern Clean Bubble Card - Tap / Click to Edit on Mobile & Desktop */}
                       <div
@@ -559,28 +567,28 @@ export const LendBorrowContainer = () => {
 
                         {/* Floating Action Controls on Hover (Desktop Quick Access) */}
                         {tx.canEdit !== false && (
-                        <div className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-3 right-2 flex items-center gap-1 bg-[var(--surface-1)] border border-[var(--border)] shadow-md rounded-lg p-0.5 z-10">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openEditTransaction(tx);
-                            }}
-                            className="p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-2)] rounded transition-colors cursor-pointer"
-                            title="Edit Entry"
-                          >
-                            <FaEdit className="w-3 h-3" />
-                          </button>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeleteRecord(tx);
-                            }}
-                            className="p-1 text-[var(--text-secondary)] hover:text-[var(--negative)] hover:bg-[var(--surface-2)] rounded transition-colors cursor-pointer"
-                            title="Delete Entry"
-                          >
-                            <FaTrashAlt className="w-3 h-3" />
-                          </button>
-                        </div>
+                          <div className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-3 right-2 flex items-center gap-1 bg-[var(--surface-1)] border border-[var(--border)] shadow-md rounded-lg p-0.5 z-10">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openEditTransaction(tx);
+                              }}
+                              className="p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-2)] rounded transition-colors cursor-pointer"
+                              title="Edit Entry"
+                            >
+                              <FaEdit className="w-3 h-3" />
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteRecord(tx);
+                              }}
+                              className="p-1 text-[var(--text-secondary)] hover:text-[var(--negative)] hover:bg-[var(--surface-2)] rounded transition-colors cursor-pointer"
+                              title="Delete Entry"
+                            >
+                              <FaTrashAlt className="w-3 h-3" />
+                            </button>
+                          </div>
                         )}
                       </div>
 
@@ -638,7 +646,10 @@ export const LendBorrowContainer = () => {
               </div>
 
               {activeContact.transactions.map((tx) => (
-                <div key={tx.id} className="grid grid-cols-4 py-1.5 border-b border-[var(--border)]/30 text-[var(--text-primary)]">
+                <div
+                  key={tx.id}
+                  className="grid grid-cols-4 py-1.5 border-b border-[var(--border)]/30 text-[var(--text-primary)]"
+                >
                   <span>{formatOkCreditDate(tx.date || tx.createdAt)}</span>
                   <span className={tx.isLent ? 'text-[var(--negative)] font-bold' : 'text-[var(--positive)] font-bold'}>
                     {tx.isLent ? 'GIVE' : 'TAKE'}

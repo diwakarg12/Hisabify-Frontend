@@ -28,8 +28,7 @@ export const partyPayloadFromKey = (key) => {
   return kind === 'd' ? { dummyId: id } : { userId: id };
 };
 
-export const isSettlement = (expense) =>
-  expense?.type === 'settlement' || expense?.category === 'settlement';
+export const isSettlement = (expense) => expense?.type === 'settlement' || expense?.category === 'settlement';
 
 export const getPayer = (expense) => {
   if (expense?.paidBy?.key) return expense.paidBy;
@@ -57,8 +56,17 @@ export const getSettlementTo = (expense) => {
   const only = expense?.splitInfo?.splits?.[0];
   if (!only) return null;
   const key = splitKey(only);
-  const name = only.user?.firstName ? `${only.user.firstName} ${only.user.lastName || ''}`.trim() : only.name || 'Member';
-  return { key, userId: only.user ? idOf(only.user) : null, dummyId: only.dummyId ? idOf(only.dummyId) : null, name, isGuest: !!only.dummyId, isFormer: false };
+  const name = only.user?.firstName
+    ? `${only.user.firstName} ${only.user.lastName || ''}`.trim()
+    : only.name || 'Member';
+  return {
+    key,
+    userId: only.user ? idOf(only.user) : null,
+    dummyId: only.dummyId ? idOf(only.dummyId) : null,
+    name,
+    isGuest: !!only.dummyId,
+    isFormer: false,
+  };
 };
 
 // Display label for a party, e.g. "Bob", "Guesty (Guest)", "You".

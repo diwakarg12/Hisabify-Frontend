@@ -68,7 +68,8 @@ export const registerSW = () => {
   if (!('serviceWorker' in navigator)) return;
 
   if (!import.meta.env.PROD) {
-    navigator.serviceWorker.getRegistrations()
+    navigator.serviceWorker
+      .getRegistrations()
       .then((registrations) => registrations.forEach((r) => r.unregister()))
       .catch(() => {});
     return;

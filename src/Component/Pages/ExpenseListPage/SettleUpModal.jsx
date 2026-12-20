@@ -4,13 +4,7 @@ import { addExpense, editExpense } from '../../../redux/expenseSlice';
 import { fetchGroupBalances, selectSummaryGroup } from '../../../redux/balanceSlice';
 import { formatMoney, toDateInput, expenseDateRange, checkExpenseDate } from '../../../helpers/formatters';
 import { parseRupeesToPaise, AMOUNT_ERROR } from '../../../helpers/money';
-import {
-  userKey,
-  memberKey,
-  partyPayloadFromKey,
-  getPayer,
-  getSettlementTo,
-} from '../../../helpers/expenseParties';
+import { userKey, memberKey, partyPayloadFromKey, getPayer, getSettlementTo } from '../../../helpers/expenseParties';
 import Button from '../../Common/Primitives/Button';
 import Input from '../../Common/Primitives/Input';
 import Modal from '../../Common/Modal/Modal';
@@ -113,9 +107,7 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
     if (defaultToKey) return { from: counterpart(defaultToKey, 'to') || '', to: defaultToKey };
     // The largest suggested payment involving me, else the first suggestion,
     // else I pay the first other person.
-    const mine = simplified
-      .filter((t) => t.from === meKey || t.to === meKey)
-      .sort((a, b) => b.amount - a.amount)[0];
+    const mine = simplified.filter((t) => t.from === meKey || t.to === meKey).sort((a, b) => b.amount - a.amount)[0];
     const pick = mine || simplified[0];
     if (pick) return { from: pick.from, to: pick.to };
     return { from: meKey || '', to: others[0]?.key || '' };
@@ -159,7 +151,7 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
   const pairLine = (() => {
     if (isEdit || !fromKey || !toKey || sameParty || !view) return '';
     if (suggestion > 0) {
-      const verb = fromKey === meKey ? "pay" : "pays";
+      const verb = fromKey === meKey ? 'pay' : 'pays';
       return `Suggested: ${labelFor(fromKey)} ${verb} ${labelFor(toKey)} ${money(suggestion)}`;
     }
     return 'No suggested payment between them';
@@ -192,7 +184,10 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
   const moveHint = (() => {
     if (!fromKey || !toKey || sameParty || bothGuests) return '';
     const amt = amount && Number(amount) > 0 ? money(amount) : 'the amount';
-    const clean = (k) => labelFor(k).replace(/ \(Guest\)$/, '').replace(/ \(former\)$/, '');
+    const clean = (k) =>
+      labelFor(k)
+        .replace(/ \(Guest\)$/, '')
+        .replace(/ \(former\)$/, '');
     const payer = clean(fromKey);
     const receiver = clean(toKey);
     let record;
@@ -263,7 +258,7 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
               settlementTo: partyPayloadFromKey(toKey),
               moveToLendBorrow: moveEffective,
             },
-          })
+          }),
         ).unwrap();
       }
       // Balances refresh by themselves (redux/balanceListeners.js), and so
@@ -313,17 +308,13 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
               <FaCheckCircle className="w-10 h-10" />
             </div>
             <div>
-              <h3 className="text-xl font-extrabold text-[var(--text-primary)]">
-                {isEdit ? 'Updated!' : 'Settled!'}
-              </h3>
+              <h3 className="text-xl font-extrabold text-[var(--text-primary)]">{isEdit ? 'Updated!' : 'Settled!'}</h3>
               <p className="text-sm text-[var(--text-secondary)] mt-1">
                 <span className="font-medium text-[var(--text-primary)]">{success.from}</span> →{' '}
                 <span className="font-medium text-[var(--text-primary)]">{success.to}</span>{' '}
                 <span className="font-bold text-[var(--positive)]">{money(success.amount)}</span> recorded
               </p>
-              {success.moved && (
-                <p className="text-xs text-[var(--text-secondary)] mt-1">Moved to Lend &amp; Borrow</p>
-              )}
+              {success.moved && <p className="text-xs text-[var(--text-secondary)] mt-1">Moved to Lend &amp; Borrow</p>}
             </div>
           </div>
         ) : (
@@ -415,9 +406,7 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
               </div>
             )}
 
-            {!isEdit && myLine && (
-              <p className="text-xs text-[var(--text-secondary)] text-center">{myLine}</p>
-            )}
+            {!isEdit && myLine && <p className="text-xs text-[var(--text-secondary)] text-center">{myLine}</p>}
 
             {/* Amount */}
             <Input
@@ -466,7 +455,9 @@ const SettleUpDialog = ({ onClose, groupId, defaultFromKey, defaultToKey, expens
                   Move to Lend &amp; Borrow
                 </label>
                 {moveToLendBorrow && moveHint && (
-                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed" data-testid="move-hint">{moveHint}</p>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed" data-testid="move-hint">
+                    {moveHint}
+                  </p>
                 )}
               </div>
             )}

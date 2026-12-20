@@ -23,8 +23,7 @@ const decode = async (file) => {
   }
 };
 
-const toBlob = (canvas, quality) =>
-  new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+const toBlob = (canvas, quality) => new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
 
 export const compressImage = async (file, { maxSide = 1600, quality = 0.8 } = {}) => {
   if (!file || !String(file.type || '').startsWith('image/') || /svg/i.test(file.type)) {

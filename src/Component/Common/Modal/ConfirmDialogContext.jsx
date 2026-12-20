@@ -68,8 +68,8 @@ export const ConfirmDialogProvider = ({ children }) => {
                   options.variant === 'danger'
                     ? 'bg-red-500/15 text-red-500 border border-red-500/30'
                     : options.variant === 'warning'
-                    ? 'bg-amber-500/15 text-amber-500 border border-amber-500/30'
-                    : 'bg-[var(--brand)]/15 text-[var(--brand)] border border-[var(--brand)]/30'
+                      ? 'bg-amber-500/15 text-amber-500 border border-amber-500/30'
+                      : 'bg-[var(--brand)]/15 text-[var(--brand)] border border-[var(--brand)]/30'
                 }`}
               >
                 {options.variant === 'danger' ? (
@@ -82,10 +82,16 @@ export const ConfirmDialogProvider = ({ children }) => {
               </div>
 
               <div className="min-w-0 flex-1">
-                <h3 id="confirm-title" className="text-base sm:text-lg font-extrabold text-[var(--text-primary)] leading-snug">
+                <h3
+                  id="confirm-title"
+                  className="text-base sm:text-lg font-extrabold text-[var(--text-primary)] leading-snug"
+                >
                   {options.title}
                 </h3>
-                <p id="confirm-message" className="text-xs sm:text-sm font-medium text-[var(--text-secondary)] mt-1.5 leading-relaxed">
+                <p
+                  id="confirm-message"
+                  className="text-xs sm:text-sm font-medium text-[var(--text-secondary)] mt-1.5 leading-relaxed"
+                >
                   {options.message}
                 </p>
               </div>

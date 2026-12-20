@@ -10,7 +10,8 @@ export const RequestTile = ({ request, handleRequestAction }) => {
   return (
     <div className="p-3 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] space-y-2 text-xs">
       <p className="font-semibold text-[var(--text-primary)]">
-        Invited you to join <span className="text-[var(--brand)] font-bold">{request.groupId?.groupName || 'Group'}</span>
+        Invited you to join{' '}
+        <span className="text-[var(--brand)] font-bold">{request.groupId?.groupName || 'Group'}</span>
       </p>
 
       <p className="text-[var(--text-secondary)]">

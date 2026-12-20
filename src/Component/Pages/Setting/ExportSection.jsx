@@ -98,24 +98,53 @@ const ExportSection = () => {
             <option value="personal">Personal expenses and Lend &amp; Borrow</option>
             <option value="all">Everything (personal and all my groups)</option>
             {groups.map((g) => (
-              <option key={g._id} value={`group:${g._id}`}>Group: {g.groupName}</option>
+              <option key={g._id} value={`group:${g._id}`}>
+                Group: {g.groupName}
+              </option>
             ))}
           </select>
         </label>
         <label className="block space-y-1.5">
           <span className="block text-sm font-semibold text-[var(--text-primary)]">From</span>
-          <input type="month" name="exportFrom" value={from} max={now} onChange={(e) => setFrom(e.target.value)} className={fieldClass} placeholder="YYYY-MM" />
+          <input
+            type="month"
+            name="exportFrom"
+            value={from}
+            max={now}
+            onChange={(e) => setFrom(e.target.value)}
+            className={fieldClass}
+            placeholder="YYYY-MM"
+          />
         </label>
         <label className="block space-y-1.5">
           <span className="block text-sm font-semibold text-[var(--text-primary)]">To</span>
-          <input type="month" name="exportTo" value={to} onChange={(e) => setTo(e.target.value)} className={fieldClass} placeholder="YYYY-MM" />
+          <input
+            type="month"
+            name="exportTo"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            className={fieldClass}
+            placeholder="YYYY-MM"
+          />
         </label>
       </div>
-      {error && <p role="alert" className="text-sm font-medium text-[var(--negative)]" data-testid="export-error">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm font-medium text-[var(--negative)]" data-testid="export-error">
+          {error}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
-        <Button icon={FaFileCsv} onClick={downloadCsv} isLoading={busy} data-testid="export-csv">Download CSV</Button>
-        <Button variant="secondary" icon={FaPrint} onClick={openPrint} data-testid="export-print">Print / Save as PDF</Button>
-        {shareFile && <Button variant="secondary" icon={FaShareAlt} onClick={share}>Share file</Button>}
+        <Button icon={FaFileCsv} onClick={downloadCsv} isLoading={busy} data-testid="export-csv">
+          Download CSV
+        </Button>
+        <Button variant="secondary" icon={FaPrint} onClick={openPrint} data-testid="export-print">
+          Print / Save as PDF
+        </Button>
+        {shareFile && (
+          <Button variant="secondary" icon={FaShareAlt} onClick={share}>
+            Share file
+          </Button>
+        )}
       </div>
       <p className="text-xs text-[var(--text-muted)]">Up to {MAX_MONTHS} months at a time. Amounts are in rupees.</p>
     </div>

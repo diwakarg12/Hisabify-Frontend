@@ -78,9 +78,7 @@ export const Loginsignup = () => {
             </div>
           </div>
 
-          <p className="text-xs text-[var(--text-muted)]">
-            Protected by end-to-end encryption & secure JWT auth.
-          </p>
+          <p className="text-xs text-[var(--text-muted)]">Protected by end-to-end encryption & secure JWT auth.</p>
         </div>
       </div>
     </div>

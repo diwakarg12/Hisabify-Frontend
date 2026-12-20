@@ -4,7 +4,10 @@ import Switch from '../../Common/Primitives/Switch';
 import { CATEGORY_OPTIONS } from '../../../helpers/categories';
 import { setSettingsLocal, updateSettings } from '../../../redux/authSlice';
 
-const DEFAULTS = { defaultCategory: null, notifications: { groupExpenses: true, settlements: true, lendBorrow: true, groupMembers: true } };
+const DEFAULTS = {
+  defaultCategory: null,
+  notifications: { groupExpenses: true, settlements: true, lendBorrow: true, groupMembers: true },
+};
 
 // Settings saved on the account (#12). A change shows at once and is put back
 // if the server refuses it.
@@ -27,7 +30,9 @@ export const ExpenseSettings = () => {
   const value = settings.defaultCategory || '';
   return (
     <label className="block space-y-1.5">
-      <span className="block text-sm font-semibold text-[var(--text-primary)]">Default category for new personal expenses</span>
+      <span className="block text-sm font-semibold text-[var(--text-primary)]">
+        Default category for new personal expenses
+      </span>
       <select
         name="defaultCategory"
         value={value}
@@ -39,19 +44,35 @@ export const ExpenseSettings = () => {
       >
         <option value="">Last used (on this device)</option>
         {CATEGORY_OPTIONS.map((c) => (
-          <option key={c.value} value={c.value}>{c.label}</option>
+          <option key={c.value} value={c.value}>
+            {c.label}
+          </option>
         ))}
       </select>
-      <span className="block text-xs text-[var(--text-secondary)]">Group expenses use each group's own categories.</span>
+      <span className="block text-xs text-[var(--text-secondary)]">
+        Group expenses use each group's own categories.
+      </span>
     </label>
   );
 };
 
 const NOTIFICATION_ROWS = [
-  { key: 'groupExpenses', label: 'Group expenses', description: 'Someone adds, edits or deletes an expense in your groups.' },
+  {
+    key: 'groupExpenses',
+    label: 'Group expenses',
+    description: 'Someone adds, edits or deletes an expense in your groups.',
+  },
   { key: 'settlements', label: 'Settlements', description: 'Someone records a payment in your groups.' },
-  { key: 'lendBorrow', label: 'Lend & Borrow', description: 'Someone adds, edits or deletes a record shared with you.' },
-  { key: 'groupMembers', label: 'Members joining or leaving my groups', description: 'Someone joins or leaves a group you are in, or the group is deleted.' },
+  {
+    key: 'lendBorrow',
+    label: 'Lend & Borrow',
+    description: 'Someone adds, edits or deletes a record shared with you.',
+  },
+  {
+    key: 'groupMembers',
+    label: 'Members joining or leaving my groups',
+    description: 'Someone joins or leaves a group you are in, or the group is deleted.',
+  },
 ];
 
 export const NotificationSettings = () => {
@@ -67,12 +88,15 @@ export const NotificationSettings = () => {
             label={row.label}
             description={row.description}
             checked={notes[row.key]}
-            onChange={(on) => change({ notifications: { [row.key]: on } }, { notifications: { [row.key]: notes[row.key] } })}
+            onChange={(on) =>
+              change({ notifications: { [row.key]: on } }, { notifications: { [row.key]: notes[row.key] } })
+            }
           />
         ))}
       </div>
       <p className="text-xs text-[var(--text-muted)] mt-2">
-        You are always told when someone changes or deletes an expense you recorded or paid, when you become a group's owner, and about invitations you send or receive or being removed from a group.
+        You are always told when someone changes or deletes an expense you recorded or paid, when you become a group's
+        owner, and about invitations you send or receive or being removed from a group.
       </p>
     </div>
   );

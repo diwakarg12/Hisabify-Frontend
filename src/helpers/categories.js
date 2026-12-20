@@ -26,15 +26,57 @@ export const CUSTOM_COLOR = '#0D9488';
 
 // Order = order in pickers. `emoji` is used where a text-only chip fits better (group setup).
 export const CATEGORIES = [
-  { id: 'foodDining', label: 'Food & Dining', icon: FaUtensils, emoji: '🍔', color: '#D85A30', aliases: ['food', 'dining', 'restaurant', 'restaurants'] },
+  {
+    id: 'foodDining',
+    label: 'Food & Dining',
+    icon: FaUtensils,
+    emoji: '🍔',
+    color: '#D85A30',
+    aliases: ['food', 'dining', 'restaurant', 'restaurants'],
+  },
   { id: 'groceries', label: 'Groceries', icon: FaShoppingBasket, emoji: '🛒', color: '#1D9E75', aliases: ['grocery'] },
-  { id: 'transport', label: 'Transport', icon: FaCar, emoji: '🚗', color: '#378ADD', aliases: ['travel & fuel', 'cab', 'fuel', 'taxi'] },
-  { id: 'rent', label: 'Rent', icon: FaHome, emoji: '🏠', color: '#5F5E5A', aliases: ['rent & bills', 'rent & stay', 'home', 'stay'] },
-  { id: 'utilities', label: 'Utilities', icon: FaBolt, emoji: '💡', color: '#7F77DD', aliases: ['utilities & bills', 'bills', 'electricity'] },
+  {
+    id: 'transport',
+    label: 'Transport',
+    icon: FaCar,
+    emoji: '🚗',
+    color: '#378ADD',
+    aliases: ['travel & fuel', 'cab', 'fuel', 'taxi'],
+  },
+  {
+    id: 'rent',
+    label: 'Rent',
+    icon: FaHome,
+    emoji: '🏠',
+    color: '#5F5E5A',
+    aliases: ['rent & bills', 'rent & stay', 'home', 'stay'],
+  },
+  {
+    id: 'utilities',
+    label: 'Utilities',
+    icon: FaBolt,
+    emoji: '💡',
+    color: '#7F77DD',
+    aliases: ['utilities & bills', 'bills', 'electricity'],
+  },
   { id: 'shopping', label: 'Shopping', icon: FaShoppingBag, emoji: '🛍️', color: '#D4537E', aliases: [] },
   { id: 'entertainment', label: 'Entertainment', icon: FaGamepad, emoji: '🎬', color: '#EF9F27', aliases: [] },
-  { id: 'health', label: 'Health', icon: FaHeartbeat, emoji: '🏥', color: '#97C459', aliases: ['medical', 'medical & health', 'health & wellness'] },
-  { id: 'travel', label: 'Travel', icon: FaPlane, emoji: '✈️', color: '#0EA5E9', aliases: ['trip & vacation', 'trip', 'vacation'] },
+  {
+    id: 'health',
+    label: 'Health',
+    icon: FaHeartbeat,
+    emoji: '🏥',
+    color: '#97C459',
+    aliases: ['medical', 'medical & health', 'health & wellness'],
+  },
+  {
+    id: 'travel',
+    label: 'Travel',
+    icon: FaPlane,
+    emoji: '✈️',
+    color: '#0EA5E9',
+    aliases: ['trip & vacation', 'trip', 'vacation'],
+  },
   { id: 'education', label: 'Education', icon: FaGraduationCap, emoji: '🎓', color: '#185FA5', aliases: [] },
   { id: 'other', label: 'Other', icon: FaTag, emoji: '🏷️', color: '#B4B2A9', aliases: ['miscellaneous', 'misc'] },
 ];
@@ -87,8 +129,26 @@ export const categoryInfo = (value) => {
   const found = n ? LOOKUP.get(n) : LOOKUP.get('other');
   const idLike = !raw || /^[a-z][A-Za-z]*$/.test(raw);
   const info = found
-    ? { id: found.id, key: found.id, label: found.label, display: idLike ? found.label : raw, icon: found.icon, color: found.color, emoji: found.emoji, custom: false }
-    : { id: null, key: `custom:${n}`, label: raw, display: raw, icon: FaTag, color: CUSTOM_COLOR, emoji: '🏷️', custom: true };
+    ? {
+        id: found.id,
+        key: found.id,
+        label: found.label,
+        display: idLike ? found.label : raw,
+        icon: found.icon,
+        color: found.color,
+        emoji: found.emoji,
+        custom: false,
+      }
+    : {
+        id: null,
+        key: `custom:${n}`,
+        label: raw,
+        display: raw,
+        icon: FaTag,
+        color: CUSTOM_COLOR,
+        emoji: '🏷️',
+        custom: true,
+      };
   if (cache.size < 500) cache.set(raw, info);
   return info;
 };

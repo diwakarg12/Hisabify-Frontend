@@ -2,7 +2,13 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useParams, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { getExpenses, deleteExpense, checkExpenseStamp, selectExpenseList } from '../../../redux/expenseSlice';
-import { formatMoney, formatSpentDate, toDateInput, formatAddedOnDate, isExpenseUpdated } from '../../../helpers/formatters';
+import {
+  formatMoney,
+  formatSpentDate,
+  toDateInput,
+  formatAddedOnDate,
+  isExpenseUpdated,
+} from '../../../helpers/formatters';
 import { categoryInfo, sameCategory, CATEGORY_OPTIONS } from '../../../helpers/categories';
 import { isLegacyLendBorrow } from '../../../helpers/lendBorrow';
 import Card from '../../Common/Primitives/Card';
@@ -136,7 +142,7 @@ export const ExpenseContainer = () => {
       selectedExpenseId
         ? expenses.find((e) => e && !e.isDeleted && String(e._id) === String(selectedExpenseId)) || null
         : null,
-    [expenses, selectedExpenseId]
+    [expenses, selectedExpenseId],
   );
 
   // Group member list options for filtering
@@ -174,9 +180,7 @@ export const ExpenseContainer = () => {
           (item.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
             categoryInfo(item.category).label.toLowerCase().includes(searchQuery.toLowerCase())));
 
-      const matchCategory =
-        selectedCategory === 'all' ||
-        sameCategory(item.category, selectedCategory);
+      const matchCategory = selectedCategory === 'all' || sameCategory(item.category, selectedCategory);
 
       let matchMember = true;
       if (groupId && selectedMember !== 'all') {
@@ -204,8 +208,7 @@ export const ExpenseContainer = () => {
   // selected one is not in it (month, year, category, member or search
   // changed, or it was deleted), the top expense of the list is selected.
   useEffect(() => {
-    const inList =
-      selectedExpenseId && filteredExpenses.some((e) => String(e._id) === String(selectedExpenseId));
+    const inList = selectedExpenseId && filteredExpenses.some((e) => String(e._id) === String(selectedExpenseId));
     if (inList) return;
     if (selectedExpenseId) setIsMobileDetailOpen(false);
     const first = filteredExpenses[0];
@@ -226,17 +229,17 @@ export const ExpenseContainer = () => {
   // Settlements move balances but are not spending.
   const totalPeriodSpend = filteredExpenses.reduce(
     (acc, curr) => (isSettlement(curr) ? acc : acc + Number(curr.amount || 0)),
-    0
+    0,
   );
 
   const handleDelete = async (expense) => {
     const settlement = isSettlement(expense);
     const isConfirmed = await confirm({
-      title: settlement ? "Delete Settlement" : "Delete Expense",
+      title: settlement ? 'Delete Settlement' : 'Delete Expense',
       message: `Delete '${expense.description || (settlement ? 'this settlement' : 'this expense')}'? This action cannot be undone.`,
-      confirmText: settlement ? "Delete Settlement" : "Delete Expense",
-      cancelText: "Cancel",
-      variant: "danger",
+      confirmText: settlement ? 'Delete Settlement' : 'Delete Expense',
+      cancelText: 'Cancel',
+      variant: 'danger',
     });
 
     if (isConfirmed) {
@@ -245,7 +248,7 @@ export const ExpenseContainer = () => {
           expenseId: expense._id,
           isPersonal: expense.isPersonal,
           groupId: groupId || null,
-        })
+        }),
       ).unwrap();
       // The list updates by itself (the slice removes the row and reloads the month).
       setSelectedExpenseId(null);
@@ -272,10 +275,19 @@ export const ExpenseContainer = () => {
   };
 
   const months = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December'
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
   ];
-
 
   // Reusable Expense Detail Content Component
   const DetailContent = ({ expense, onCloseMobile }) => {
@@ -306,7 +318,11 @@ export const ExpenseContainer = () => {
             {settlement ? (
               <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)]">
                 <FaExchangeAlt className="w-2.5 h-2.5" /> Settlement
-                {expense.lendBorrowId && <span className="normal-case tracking-normal font-semibold text-[var(--brand)]">· moved to Lend &amp; Borrow</span>}
+                {expense.lendBorrowId && (
+                  <span className="normal-case tracking-normal font-semibold text-[var(--brand)]">
+                    · moved to Lend &amp; Borrow
+                  </span>
+                )}
               </span>
             ) : (
               <Badge variant="category" categoryName={expense.category} />
@@ -359,9 +375,7 @@ export const ExpenseContainer = () => {
         </div>
 
         {!canModify && groupId && (
-          <p className="text-[11px] text-[var(--text-muted)] -mt-2">
-            Only the person who added or paid can edit
-          </p>
+          <p className="text-[11px] text-[var(--text-muted)] -mt-2">Only the person who added or paid can edit</p>
         )}
 
         {/* Amount Banner */}
@@ -393,34 +407,26 @@ export const ExpenseContainer = () => {
         <div className="space-y-3 text-sm">
           <div className="flex justify-between py-1 border-b border-[var(--border)]/50">
             <span className="text-[var(--text-secondary)]">{settlement ? 'From' : 'Paid by'}</span>
-            <span className="font-semibold text-[var(--text-primary)]">
-              {partyLabel(payer, currentUserId)}
-            </span>
+            <span className="font-semibold text-[var(--text-primary)]">{partyLabel(payer, currentUserId)}</span>
           </div>
 
           {settlement && (
             <div className="flex justify-between py-1 border-b border-[var(--border)]/50">
               <span className="text-[var(--text-secondary)]">To</span>
-              <span className="font-semibold text-[var(--text-primary)]">
-                {partyLabel(receiver, currentUserId)}
-              </span>
+              <span className="font-semibold text-[var(--text-primary)]">{partyLabel(receiver, currentUserId)}</span>
             </div>
           )}
 
           {showAddedBy && (
             <div className="flex justify-between py-1 border-b border-[var(--border)]/50">
               <span className="text-[var(--text-secondary)]">Added by</span>
-              <span className="font-semibold text-[var(--text-primary)]">
-                {partyLabel(addedBy, currentUserId)}
-              </span>
+              <span className="font-semibold text-[var(--text-primary)]">{partyLabel(addedBy, currentUserId)}</span>
             </div>
           )}
 
           <div className="flex justify-between py-1 border-b border-[var(--border)]/50">
             <span className="text-[var(--text-secondary)]">{settlement ? 'Date' : 'Spent Date'}</span>
-            <span className="font-semibold text-[var(--text-primary)]">
-              {formatSpentDate(expense.date)}
-            </span>
+            <span className="font-semibold text-[var(--text-primary)]">{formatSpentDate(expense.date)}</span>
           </div>
 
           <div className="flex justify-between py-1 border-b border-[var(--border)]/50">
@@ -471,9 +477,7 @@ export const ExpenseContainer = () => {
                 <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider block">
                   Receipt
                 </span>
-                <span className="text-[11px] text-[var(--brand)] font-medium">
-                  Click image to expand
-                </span>
+                <span className="text-[11px] text-[var(--brand)] font-medium">Click image to expand</span>
               </div>
               <div
                 className="rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--surface-2)] cursor-pointer group relative transition-all hover:border-[var(--brand)]"
@@ -717,7 +721,9 @@ export const ExpenseContainer = () => {
                               <span className="capitalize font-bold text-teal-800 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/60 px-2 py-0.5 rounded-md border border-teal-300 dark:border-teal-700 text-[11px] flex items-center gap-1 shadow-xs">
                                 <FaTag className="w-2.5 h-2.5 text-teal-600 dark:text-teal-400" />
                                 {item.category}
-                                <span className="text-[9px] font-black uppercase tracking-wider bg-teal-600 text-white px-1 rounded ml-0.5">Custom</span>
+                                <span className="text-[9px] font-black uppercase tracking-wider bg-teal-600 text-white px-1 rounded ml-0.5">
+                                  Custom
+                                </span>
                               </span>
                             ) : (
                               <span className="font-semibold text-[var(--text-primary)] bg-[var(--surface-2)] px-2 py-0.5 rounded-md border border-[var(--border)] text-[11px]">
@@ -734,14 +740,20 @@ export const ExpenseContainer = () => {
                             ) : (
                               <>
                                 <span>•</span>
-                                <span>Paid by <strong className="text-[var(--text-primary)] font-semibold">{payerName}</strong></span>
+                                <span>
+                                  Paid by{' '}
+                                  <strong className="text-[var(--text-primary)] font-semibold">{payerName}</strong>
+                                </span>
                               </>
                             )}
                             {item.createdAt && (
                               <>
                                 <span>•</span>
                                 <span className="text-[11px] text-[var(--text-muted)]">
-                                  Added: <span className="font-medium text-[var(--text-secondary)]">{formatAddedOnDate(item.createdAt)}</span>
+                                  Added:{' '}
+                                  <span className="font-medium text-[var(--text-secondary)]">
+                                    {formatAddedOnDate(item.createdAt)}
+                                  </span>
                                 </span>
                               </>
                             )}
@@ -799,10 +811,7 @@ export const ExpenseContainer = () => {
             className="w-full max-w-lg max-h-[88vh] my-auto overflow-y-auto rounded-2xl shadow-[var(--shadow-floating)] bg-[var(--surface-1)]"
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
-            <DetailContent
-              expense={selectedExpense}
-              onCloseMobile={() => setIsMobileDetailOpen(false)}
-            />
+            <DetailContent expense={selectedExpense} onCloseMobile={() => setIsMobileDetailOpen(false)} />
           </div>
         </Modal>
       )}

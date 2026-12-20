@@ -3,8 +3,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  getPayer, getPayerKey, getAddedBy, getSettlementTo, isSettlement, partyLabel, partyPayloadFromKey,
-  canModifyExpense, memberKey, splitKey,
+  getPayer,
+  getPayerKey,
+  getAddedBy,
+  getSettlementTo,
+  isSettlement,
+  partyLabel,
+  partyPayloadFromKey,
+  canModifyExpense,
+  memberKey,
+  splitKey,
 } from '../src/helpers/expenseParties.js';
 
 const A = 'aaaaaaaaaaaaaaaaaaaaaaaa';
@@ -25,8 +33,14 @@ test('keys and payloads', () => {
 test('payer: paidBy from the server, else the old createdFor / createdBy', () => {
   const paidBy = { key: `d:${D}`, dummyId: D, name: 'Ravi', isGuest: true };
   assert.equal(getPayer({ paidBy }), paidBy);
-  assert.deepEqual(getPayer({ createdFor: { _id: B, firstName: 'Bob', lastName: 'K' }, createdBy: A }),
-    { key: `u:${B}`, userId: B, dummyId: null, name: 'Bob K', isGuest: false, isFormer: false });
+  assert.deepEqual(getPayer({ createdFor: { _id: B, firstName: 'Bob', lastName: 'K' }, createdBy: A }), {
+    key: `u:${B}`,
+    userId: B,
+    dummyId: null,
+    name: 'Bob K',
+    isGuest: false,
+    isFormer: false,
+  });
   assert.equal(getPayerKey({ createdBy: A }), `u:${A}`);
   assert.equal(getPayer({}), null);
   assert.equal(getAddedBy({ createdBy: { _id: A, firstName: 'Ann' } }).name, 'Ann');
@@ -38,7 +52,14 @@ test('settlements: type or category; receiver from settlementTo or the one split
   assert.equal(isSettlement({ type: 'expense' }), false);
   assert.equal(getSettlementTo({ type: 'expense' }), null);
   const legacy = { category: 'settlement', splitInfo: { splits: [{ dummyId: D, name: 'Ravi' }] } };
-  assert.deepEqual(getSettlementTo(legacy), { key: `d:${D}`, userId: null, dummyId: D, name: 'Ravi', isGuest: true, isFormer: false });
+  assert.deepEqual(getSettlementTo(legacy), {
+    key: `d:${D}`,
+    userId: null,
+    dummyId: D,
+    name: 'Ravi',
+    isGuest: true,
+    isFormer: false,
+  });
 });
 
 test('labels', () => {

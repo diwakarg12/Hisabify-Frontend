@@ -24,7 +24,13 @@ const EmailChangeModal = ({ open, onClose }) => {
 
   useEffect(() => {
     if (!open) return;
-    setStep(1); setNewEmail(''); setPassword(''); setCode(''); setSentTo(''); setError(''); setCooldown(0);
+    setStep(1);
+    setNewEmail('');
+    setPassword('');
+    setCode('');
+    setSentTo('');
+    setError('');
+    setCooldown(0);
   }, [open]);
 
   useEffect(() => {
@@ -40,7 +46,9 @@ const EmailChangeModal = ({ open, onClose }) => {
     if (!password) return setError('Enter your current password');
     setBusy(true);
     try {
-      const result = await dispatch(startEmailChange({ newEmail: newEmail.trim(), currentPassword: password })).unwrap();
+      const result = await dispatch(
+        startEmailChange({ newEmail: newEmail.trim(), currentPassword: password }),
+      ).unwrap();
       setSentTo(result?.pendingEmail || newEmail.trim().toLowerCase());
       setStep(2);
       setCode('');
@@ -67,29 +75,47 @@ const EmailChangeModal = ({ open, onClose }) => {
     }
   };
 
-  const footer = step === 1 ? (
-    <div className="flex gap-2 justify-end">
-      <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
-      <Button type="submit" form="email-change-form" isLoading={busy} data-testid="email-send-code">Send code</Button>
-    </div>
-  ) : (
-    <div className="flex gap-2 justify-between items-center flex-wrap">
-      <Button variant="ghost" onClick={() => { setStep(1); setError(''); }} disabled={busy}>Back</Button>
-      <div className="flex gap-2">
-        <Button variant="secondary" onClick={sendCode} disabled={busy || cooldown > 0} data-testid="email-resend">
-          {cooldown > 0 ? `Resend (${cooldown}s)` : 'Resend code'}
+  const footer =
+    step === 1 ? (
+      <div className="flex gap-2 justify-end">
+        <Button variant="secondary" onClick={onClose} disabled={busy}>
+          Cancel
         </Button>
-        <Button type="submit" form="email-change-form" isLoading={busy} data-testid="email-confirm">Confirm</Button>
+        <Button type="submit" form="email-change-form" isLoading={busy} data-testid="email-send-code">
+          Send code
+        </Button>
       </div>
-    </div>
-  );
+    ) : (
+      <div className="flex gap-2 justify-between items-center flex-wrap">
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setStep(1);
+            setError('');
+          }}
+          disabled={busy}
+        >
+          Back
+        </Button>
+        <div className="flex gap-2">
+          <Button variant="secondary" onClick={sendCode} disabled={busy || cooldown > 0} data-testid="email-resend">
+            {cooldown > 0 ? `Resend (${cooldown}s)` : 'Resend code'}
+          </Button>
+          <Button type="submit" form="email-change-form" isLoading={busy} data-testid="email-confirm">
+            Confirm
+          </Button>
+        </div>
+      </div>
+    );
 
   return (
     <Modal
       open={open}
       onClose={busy ? () => {} : onClose}
       title="Change email"
-      description={step === 1 ? `Now: ${currentEmail}` : `We sent a 6-digit code to ${sentTo}. It expires in 15 minutes.`}
+      description={
+        step === 1 ? `Now: ${currentEmail}` : `We sent a 6-digit code to ${sentTo}. It expires in 15 minutes.`
+      }
       footer={footer}
       size="sm"
       closeOnBackdrop={false}
@@ -132,7 +158,9 @@ const EmailChangeModal = ({ open, onClose }) => {
           />
         )}
         {error && (
-          <p role="alert" className="text-sm font-medium text-[var(--negative)]" data-testid="email-change-error">{error}</p>
+          <p role="alert" className="text-sm font-medium text-[var(--negative)]" data-testid="email-change-error">
+            {error}
+          </p>
         )}
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
       </form>

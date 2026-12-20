@@ -50,7 +50,7 @@ const Contact = () => {
           phone: user?.phone,
           title: form.title.trim(),
           message: form.message.trim(),
-        })
+        }),
       ).unwrap();
       setForm({ title: '', message: '' });
     } catch {

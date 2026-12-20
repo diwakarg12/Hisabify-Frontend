@@ -40,44 +40,48 @@ const cleanResponse = async (response) => {
 };
 
 self.addEventListener('install', (event) => {
-  event.waitUntil((async () => {
-    const names = await caches.keys();
-    const cache = await caches.open(PRECACHE_NAME);
-    const older = await Promise.all(
-      names.filter((n) => n.startsWith(PRECACHE_PREFIX) && n !== PRECACHE_NAME).map((n) => caches.open(n))
-    );
+  event.waitUntil(
+    (async () => {
+      const names = await caches.keys();
+      const cache = await caches.open(PRECACHE_NAME);
+      const older = await Promise.all(
+        names.filter((n) => n.startsWith(PRECACHE_PREFIX) && n !== PRECACHE_NAME).map((n) => caches.open(n)),
+      );
 
-    await Promise.all(PRECACHE.map(async (entry) => {
-      const key = keyFor(entry);
-      if (await cache.match(key)) return;
-      for (const old of older) {
-        const hit = await old.match(key);
-        if (hit) {
-          await cache.put(key, hit);
-          return;
-        }
-      }
-      // Hashed files never change, so the HTTP cache is fine for them; for the
-      // rest, ask the server (the HTTP cache may hold an older copy).
-      const response = await fetch(entry.url, { cache: entry.rev ? 'no-cache' : 'default' });
-      if (!response.ok) throw new Error(`precache ${entry.url}: ${response.status}`);
-      await cache.put(key, await cleanResponse(response));
-    }));
+      await Promise.all(
+        PRECACHE.map(async (entry) => {
+          const key = keyFor(entry);
+          if (await cache.match(key)) return;
+          for (const old of older) {
+            const hit = await old.match(key);
+            if (hit) {
+              await cache.put(key, hit);
+              return;
+            }
+          }
+          // Hashed files never change, so the HTTP cache is fine for them; for the
+          // rest, ask the server (the HTTP cache may hold an older copy).
+          const response = await fetch(entry.url, { cache: entry.rev ? 'no-cache' : 'default' });
+          if (!response.ok) throw new Error(`precache ${entry.url}: ${response.status}`);
+          await cache.put(key, await cleanResponse(response));
+        }),
+      );
 
-    // One-time switch from the old worker: old app code has no update bar to
-    // ask with, and the old worker took over at once too. Later updates wait.
-    if (names.some((n) => LEGACY_CACHE.test(n))) await self.skipWaiting();
-  })());
+      // One-time switch from the old worker: old app code has no update bar to
+      // ask with, and the old worker took over at once too. Later updates wait.
+      if (names.some((n) => LEGACY_CACHE.test(n))) await self.skipWaiting();
+    })(),
+  );
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil((async () => {
-    const names = await caches.keys();
-    await Promise.all(
-      names.filter((n) => n !== PRECACHE_NAME && n !== FONTS_CACHE).map((n) => caches.delete(n))
-    );
-    await self.clients.claim();
-  })());
+  event.waitUntil(
+    (async () => {
+      const names = await caches.keys();
+      await Promise.all(names.filter((n) => n !== PRECACHE_NAME && n !== FONTS_CACHE).map((n) => caches.delete(n)));
+      await self.clients.claim();
+    })(),
+  );
 });
 
 self.addEventListener('message', (event) => {
@@ -130,25 +134,29 @@ self.addEventListener('fetch', (event) => {
 
   // Fonts CSS: cached copy at once, refreshed in the background.
   if (url.origin === 'https://fonts.googleapis.com') {
-    event.respondWith((async () => {
-      const cache = await caches.open(FONTS_CACHE);
-      const cached = await cache.match(request);
-      const network = fetch(request).then((r) => cacheFont(cache, request, r));
-      if (cached) {
-        event.waitUntil(network.catch(() => {}));
-        return cached;
-      }
-      return network;
-    })());
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(FONTS_CACHE);
+        const cached = await cache.match(request);
+        const network = fetch(request).then((r) => cacheFont(cache, request, r));
+        if (cached) {
+          event.waitUntil(network.catch(() => {}));
+          return cached;
+        }
+        return network;
+      })(),
+    );
     return;
   }
 
   // Font files: their URLs are versioned, so cached copies never change.
   if (url.origin === 'https://fonts.gstatic.com') {
-    event.respondWith((async () => {
-      const cache = await caches.open(FONTS_CACHE);
-      const cached = await cache.match(request);
-      return cached || fetch(request).then((r) => cacheFont(cache, request, r));
-    })());
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(FONTS_CACHE);
+        const cached = await cache.match(request);
+        return cached || fetch(request).then((r) => cacheFont(cache, request, r));
+      })(),
+    );
   }
 });

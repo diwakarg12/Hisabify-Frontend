@@ -13,7 +13,9 @@ const Pill = ({ tone, icon: Icon, children }) => {
     warning: 'bg-[var(--warning-bg)] text-[var(--warning)] border-[var(--warning)]/30',
   };
   return (
-    <span className={`inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[11px] font-semibold ${tones[tone]}`}>
+    <span
+      className={`inline-flex items-center gap-1 h-6 px-2 rounded-md border text-[11px] font-semibold ${tones[tone]}`}
+    >
       {Icon && <Icon className="w-2.5 h-2.5" />}
       {children}
     </span>

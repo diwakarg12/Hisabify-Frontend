@@ -102,9 +102,7 @@ export const ProfilePage = () => {
       {/* Header Alignment */}
       <div className="flex items-center justify-between gap-3 pb-1">
         <div className="min-w-0 flex-1">
-          <h2 className="text-xl md:text-2xl font-bold text-[var(--text-primary)] leading-tight">
-            Profile settings
-          </h2>
+          <h2 className="text-xl md:text-2xl font-bold text-[var(--text-primary)] leading-tight">Profile settings</h2>
           <p className="text-xs md:text-sm text-[var(--text-secondary)] truncate">
             Manage your personal profile and account credentials
           </p>
@@ -283,9 +281,7 @@ export const ProfilePage = () => {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-semibold text-[var(--text-primary)] mb-1 block">
-                Gender
-              </label>
+              <label className="text-xs font-semibold text-[var(--text-primary)] mb-1 block">Gender</label>
               <select
                 name="gender"
                 value={userData.gender || 'male'}
@@ -300,9 +296,7 @@ export const ProfilePage = () => {
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-[var(--text-primary)] mb-1 block">
-                Date of birth
-              </label>
+              <label className="text-xs font-semibold text-[var(--text-primary)] mb-1 block">Date of birth</label>
               <input
                 type="date"
                 name="dob"
@@ -345,7 +339,13 @@ export const ProfilePage = () => {
           <Button variant="secondary" onClick={() => setEditable(false)}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={handleProfileUpdate} isLoading={isSubmitting} disabled={photoUploading} icon={FaSave}>
+          <Button
+            variant="primary"
+            onClick={handleProfileUpdate}
+            isLoading={isSubmitting}
+            disabled={photoUploading}
+            icon={FaSave}
+          >
             Save profile
           </Button>
         </div>

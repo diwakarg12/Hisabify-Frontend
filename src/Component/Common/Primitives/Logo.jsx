@@ -9,16 +9,19 @@ import React, { useState, useEffect } from 'react';
 export const Logo = ({ size = 'md', className = '' }) => {
   const [isDark, setIsDark] = useState(() => {
     if (typeof document !== 'undefined') {
-      return document.documentElement.classList.contains('dark') ||
-             document.documentElement.getAttribute('data-theme') === 'dark';
+      return (
+        document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark'
+      );
     }
     return false;
   });
 
   useEffect(() => {
     const checkTheme = () => {
-      const darkActive = document.documentElement.classList.contains('dark') ||
-                         document.documentElement.getAttribute('data-theme') === 'dark';
+      const darkActive =
+        document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark';
       setIsDark(darkActive);
     };
 
@@ -33,31 +36,31 @@ export const Logo = ({ size = 'md', className = '' }) => {
     return () => observer.disconnect();
   }, []);
 
-  const horizontalHeight = {
-    sm: 'h-7',
-    md: 'h-9',
-    lg: 'h-11',
-    xl: 'h-14',
-  }[size] || 'h-9';
+  const horizontalHeight =
+    {
+      sm: 'h-7',
+      md: 'h-9',
+      lg: 'h-11',
+      xl: 'h-14',
+    }[size] || 'h-9';
 
-  const stackedHeight = {
-    sm: 'h-10',
-    md: 'h-12',
-    lg: 'h-16',
-    xl: 'h-20',
-  }[size] || 'h-12';
+  const stackedHeight =
+    {
+      sm: 'h-10',
+      md: 'h-12',
+      lg: 'h-16',
+      xl: 'h-20',
+    }[size] || 'h-12';
 
   const stackedSrc = isDark ? '/logo-stacked-dark.svg' : '/logo-stacked.svg';
   const horizontalSrc = isDark ? '/logo-horizontal-dark.svg' : '/logo-horizontal.svg';
 
   return (
-    <div className={`inline-flex items-center shrink-0 transform transition-transform hover:scale-105 select-none ${className}`}>
+    <div
+      className={`inline-flex items-center shrink-0 transform transition-transform hover:scale-105 select-none ${className}`}
+    >
       {/* Mobile / Phone screens (< sm) */}
-      <img
-        src={stackedSrc}
-        alt="HisabiFY Logo"
-        className={`${stackedHeight} w-auto object-contain block sm:hidden`}
-      />
+      <img src={stackedSrc} alt="HisabiFY Logo" className={`${stackedHeight} w-auto object-contain block sm:hidden`} />
 
       {/* Tablet / Desktop screens (>= sm) */}
       <img
@@ -70,4 +73,3 @@ export const Logo = ({ size = 'md', className = '' }) => {
 };
 
 export default Logo;
-

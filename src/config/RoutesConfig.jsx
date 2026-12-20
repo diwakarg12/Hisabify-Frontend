@@ -1,29 +1,29 @@
 //#region imports
-import React, { Suspense } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { useSelector } from "react-redux";
-import WithAuthRoutes from "../helpers/withAuthRoutes";
-import { lazyWithRetry, prefetch } from "../helpers/lazyPage";
-import ChunkErrorBoundary from "../Component/Common/Lazy/ChunkErrorBoundary";
-import { PageSpinner } from "../Component/Common/Lazy/Spinner";
-import useRealtime from "../realtime/useRealtime";
+import React, { Suspense } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import WithAuthRoutes from '../helpers/withAuthRoutes';
+import { lazyWithRetry, prefetch } from '../helpers/lazyPage';
+import ChunkErrorBoundary from '../Component/Common/Lazy/ChunkErrorBoundary';
+import { PageSpinner } from '../Component/Common/Lazy/Spinner';
+import useRealtime from '../realtime/useRealtime';
 
 // Every page is its own chunk, loaded when first opened (#9).
-const loadLandingPage = () => import("../Component/Pages/LandingPage/LandingPage");
-const loadDashboard = () => import("../Component/Pages/Dashboard/Dashboard");
-const Loginsignup = lazyWithRetry(() => import("../Component/Pages/LoginSignup/Loginsignup"));
+const loadLandingPage = () => import('../Component/Pages/LandingPage/LandingPage');
+const loadDashboard = () => import('../Component/Pages/Dashboard/Dashboard');
+const Loginsignup = lazyWithRetry(() => import('../Component/Pages/LoginSignup/Loginsignup'));
 const LandingPage = lazyWithRetry(loadLandingPage);
-const ProfilePage = lazyWithRetry(() => import("../Component/Pages/ProfilePage/ProfilePage"));
+const ProfilePage = lazyWithRetry(() => import('../Component/Pages/ProfilePage/ProfilePage'));
 const Dashboard = lazyWithRetry(loadDashboard);
-const TeamList = lazyWithRetry(() => import("../Component/Pages/ExpenseListPage/TeamList"));
-const ExpenseContainer = lazyWithRetry(() => import("../Component/Pages/ExpenseListPage/ExpenseContainer"));
-const LendBorrowContainer = lazyWithRetry(() => import("../Component/Pages/LendBorrowPage/LendBorrowContainer"));
-const Contact = lazyWithRetry(() => import("../Component/Pages/Contact/Contact"));
-const Setting = lazyWithRetry(() => import("../Component/Pages/Setting/Setting"));
-const ExportPrint = lazyWithRetry(() => import("../Component/Pages/ExportPrint/ExportPrint"));
-const NotFound = lazyWithRetry(() => import("../Component/NotFound"));
-const Home = lazyWithRetry(() => import("../Component/Pages/Home/Home"));
-const ResetPassword = lazyWithRetry(() => import("../Component/Common/ResetPassword/ResetPassword"));
+const TeamList = lazyWithRetry(() => import('../Component/Pages/ExpenseListPage/TeamList'));
+const ExpenseContainer = lazyWithRetry(() => import('../Component/Pages/ExpenseListPage/ExpenseContainer'));
+const LendBorrowContainer = lazyWithRetry(() => import('../Component/Pages/LendBorrowPage/LendBorrowContainer'));
+const Contact = lazyWithRetry(() => import('../Component/Pages/Contact/Contact'));
+const Setting = lazyWithRetry(() => import('../Component/Pages/Setting/Setting'));
+const ExportPrint = lazyWithRetry(() => import('../Component/Pages/ExportPrint/ExportPrint'));
+const NotFound = lazyWithRetry(() => import('../Component/NotFound'));
+const Home = lazyWithRetry(() => import('../Component/Pages/Home/Home'));
+const ResetPassword = lazyWithRetry(() => import('../Component/Common/ResetPassword/ResetPassword'));
 
 //#endregion
 
@@ -36,7 +36,7 @@ const RoutesConfig = () => {
   const isAuthenticated = useSelector((store) => store.auth.isAuthenticated);
   // The login form waits for the first session check, so a logged-in user is
   // redirected to the dashboard without the form flashing first.
-  const sessionChecking = useSelector((store) => store.auth.sessionStatus === "checking");
+  const sessionChecking = useSelector((store) => store.auth.sessionStatus === 'checking');
   //#endregion
 
   //#region Component hooks
@@ -69,26 +69,25 @@ const RoutesConfig = () => {
   //#region Component JSX.members
   const routes = [
     {
-      path: "/",
+      path: '/',
       element: <Home />,
     },
     {
-      path: "/login",
-      element:
-        sessionChecking ? (
-          <PageSpinner fullScreen />
-        ) : isAuthenticated ? (
-          <Navigate to={"/dashboard"} replace />
-        ) : (
-          <Loginsignup />
-        ),
+      path: '/login',
+      element: sessionChecking ? (
+        <PageSpinner fullScreen />
+      ) : isAuthenticated ? (
+        <Navigate to={'/dashboard'} replace />
+      ) : (
+        <Loginsignup />
+      ),
     },
     {
-      path: "/reset-password",
+      path: '/reset-password',
       element: <ResetPassword />,
     },
     {
-      path: "/profile",
+      path: '/profile',
       element: (
         <WithAuthRoutes>
           <LandingPage>
@@ -98,7 +97,7 @@ const RoutesConfig = () => {
       ),
     },
     {
-      path: "/dashboard",
+      path: '/dashboard',
       element: (
         <WithAuthRoutes>
           <LandingPage>
@@ -108,7 +107,7 @@ const RoutesConfig = () => {
       ),
     },
     {
-      path: "/group-expense/:groupId",
+      path: '/group-expense/:groupId',
       element: (
         <WithAuthRoutes>
           <LandingPage>
@@ -118,7 +117,7 @@ const RoutesConfig = () => {
       ),
     },
     {
-      path: "/teamlist",
+      path: '/teamlist',
       element: (
         <WithAuthRoutes>
           <LandingPage>
@@ -128,7 +127,7 @@ const RoutesConfig = () => {
       ),
     },
     {
-      path: "/myexpense",
+      path: '/myexpense',
       element: (
         <WithAuthRoutes>
           <LandingPage>
@@ -138,7 +137,7 @@ const RoutesConfig = () => {
       ),
     },
     {
-      path: "/lend-borrow",
+      path: '/lend-borrow',
       element: (
         <WithAuthRoutes>
           <LandingPage>
@@ -148,7 +147,7 @@ const RoutesConfig = () => {
       ),
     },
     {
-      path: "/setting",
+      path: '/setting',
       element: (
         <WithAuthRoutes>
           <LandingPage>
@@ -159,7 +158,7 @@ const RoutesConfig = () => {
     },
     {
       // Printable export (#12): no app header or menu.
-      path: "/export/print",
+      path: '/export/print',
       element: (
         <WithAuthRoutes>
           <ExportPrint />
@@ -167,7 +166,7 @@ const RoutesConfig = () => {
       ),
     },
     {
-      path: "/contact",
+      path: '/contact',
       element: (
         <WithAuthRoutes>
           <LandingPage>
@@ -177,7 +176,7 @@ const RoutesConfig = () => {
       ),
     },
     {
-      path: "*",
+      path: '*',
       element: <NotFound />,
     },
   ];

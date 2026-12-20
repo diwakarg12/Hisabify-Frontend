@@ -2,7 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  isLegacyLendBorrow, summarizeContacts, normalizePhone, whatsappUrl, contactKeyFromParam, looksLikeEmail,
+  isLegacyLendBorrow,
+  summarizeContacts,
+  normalizePhone,
+  whatsappUrl,
+  contactKeyFromParam,
+  looksLikeEmail,
 } from '../src/helpers/lendBorrow.js';
 
 test('isLegacyLendBorrow: category or whole word "Lent"/"Borrowed" at the start', () => {
@@ -21,15 +26,31 @@ test('isLegacyLendBorrow: category or whole word "Lent"/"Borrowed" at the start'
 test('summarizeContacts: per-person totals in paise, running balance, latest name and phone', () => {
   const s = summarizeContacts([
     { direction: 'lent', amount: 100, date: '2026-12-01', counterparty: { key: 'n:ravi', name: 'Ravi' } },
-    { direction: 'borrowed', amountPaise: 2550, date: '2026-12-02', counterparty: { key: 'n:ravi', name: 'Ravi K', phone: '919876543210' } },
-    { direction: 'borrowed', amount: 10, date: '2026-11-01', counterparty: { key: 'u:1', name: 'Mom', userId: '1', hasAccount: true } },
+    {
+      direction: 'borrowed',
+      amountPaise: 2550,
+      date: '2026-12-02',
+      counterparty: { key: 'n:ravi', name: 'Ravi K', phone: '919876543210' },
+    },
+    {
+      direction: 'borrowed',
+      amount: 10,
+      date: '2026-11-01',
+      counterparty: { key: 'u:1', name: 'Mom', userId: '1', hasAccount: true },
+    },
   ]);
   assert.equal(s.totalYouWillGet, 74.5);
   assert.equal(s.totalYouWillGive, 10);
   const [ravi, mom] = s.list;
   assert.deepEqual([ravi.key, ravi.name, ravi.phone, ravi.netBalance], ['n:ravi', 'Ravi K', '919876543210', 74.5]);
-  assert.deepEqual(ravi.transactions.map((t) => t.runningBalanceText), ['₹100 Due', '₹74.50 Due']);
-  assert.deepEqual([mom.key, mom.hasAccount, mom.netBalance, mom.transactions[0].runningBalanceText], ['u:1', true, -10, '₹10 Advance']);
+  assert.deepEqual(
+    ravi.transactions.map((t) => t.runningBalanceText),
+    ['₹100 Due', '₹74.50 Due'],
+  );
+  assert.deepEqual(
+    [mom.key, mom.hasAccount, mom.netBalance, mom.transactions[0].runningBalanceText],
+    ['u:1', true, -10, '₹10 Advance'],
+  );
   assert.deepEqual(summarizeContacts([]).list, []);
 });
 

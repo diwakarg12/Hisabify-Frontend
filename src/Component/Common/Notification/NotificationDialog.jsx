@@ -67,8 +67,7 @@ export const NotificationDialog = ({ open, onClose, onOpenRequests }) => {
 
   if (!open) return null;
 
-  const isMemberOf = (groupId) =>
-    groupsStatus !== 'loaded' || groups.some((g) => String(g._id) === String(groupId));
+  const isMemberOf = (groupId) => groupsStatus !== 'loaded' || groups.some((g) => String(g._id) === String(groupId));
 
   const handleOpen = (n) => {
     if (!n.isRead) dispatch(markNotificationRead(n._id));
@@ -92,20 +91,25 @@ export const NotificationDialog = ({ open, onClose, onOpenRequests }) => {
   const handleDelete = (n) => {
     dispatch(hideNotification(n._id));
     undone.current.delete(n._id);
-    toast(<UndoToast onUndo={() => {
-      undone.current.add(n._id);
-      dispatch(restoreNotification(n._id));
-    }} />, {
-      autoClose: UNDO_MS,
-      closeOnClick: false,
-      onClose: () => {
-        if (undone.current.has(n._id)) {
-          undone.current.delete(n._id);
-          return;
-        }
-        dispatch(deleteNotification(n._id));
+    toast(
+      <UndoToast
+        onUndo={() => {
+          undone.current.add(n._id);
+          dispatch(restoreNotification(n._id));
+        }}
+      />,
+      {
+        autoClose: UNDO_MS,
+        closeOnClick: false,
+        onClose: () => {
+          if (undone.current.has(n._id)) {
+            undone.current.delete(n._id);
+            return;
+          }
+          dispatch(deleteNotification(n._id));
+        },
       },
-    });
+    );
   };
 
   const handleAnswerInvite = async (n, status) => {
@@ -148,7 +152,9 @@ export const NotificationDialog = ({ open, onClose, onOpenRequests }) => {
         <div className="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between bg-[var(--surface-2)]">
           <div className="flex items-center gap-2">
             <FaBell className="w-4 h-4 text-[var(--brand)]" />
-            <h3 id="notifications-title" className="text-sm font-bold text-[var(--text-primary)]">Notifications</h3>
+            <h3 id="notifications-title" className="text-sm font-bold text-[var(--text-primary)]">
+              Notifications
+            </h3>
             {unreadCount > 0 && (
               <span className="bg-[var(--brand)] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full whitespace-nowrap">
                 {unreadCount} new
@@ -189,9 +195,7 @@ export const NotificationDialog = ({ open, onClose, onOpenRequests }) => {
         {/* Content Body */}
         <div className="p-3 max-h-[28rem] overflow-y-auto space-y-2">
           {firstLoad ? (
-            <div className="text-center py-8 text-xs text-[var(--text-secondary)]">
-              Loading notifications...
-            </div>
+            <div className="text-center py-8 text-xs text-[var(--text-secondary)]">Loading notifications...</div>
           ) : items.length > 0 ? (
             <>
               {items.map((n) => (

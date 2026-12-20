@@ -36,7 +36,6 @@ const LandingPage = ({ children }) => {
           </div>
         </main>
 
-
         {/* Mobile Bottom Navigation */}
         <div className="md:hidden">
           <SideNav isMobile onOpenAddExpense={() => setIsAddExpenseOpen(true)} />
@@ -44,10 +43,7 @@ const LandingPage = ({ children }) => {
       </div>
 
       {/* Global Add Expense Modal */}
-      <AddExpenseModal
-        isOpen={isAddExpenseOpen}
-        onClose={() => setIsAddExpenseOpen(false)}
-      />
+      <AddExpenseModal isOpen={isAddExpenseOpen} onClose={() => setIsAddExpenseOpen(false)} />
     </div>
   );
 };

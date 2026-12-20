@@ -19,7 +19,11 @@ const DeleteAccountModal = ({ open, onClose, onExport }) => {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (open) { setPassword(''); setError(''); setOpenGroups([]); }
+    if (open) {
+      setPassword('');
+      setError('');
+      setOpenGroups([]);
+    }
   }, [open]);
 
   const submit = async (e) => {
@@ -44,15 +48,30 @@ const DeleteAccountModal = ({ open, onClose, onExport }) => {
 
   const footer = (
     <div className="flex gap-2 justify-end">
-      <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
-      <Button variant="danger" type="submit" form="delete-account-form" isLoading={busy} data-testid="delete-account-confirm">
+      <Button variant="secondary" onClick={onClose} disabled={busy}>
+        Cancel
+      </Button>
+      <Button
+        variant="danger"
+        type="submit"
+        form="delete-account-form"
+        isLoading={busy}
+        data-testid="delete-account-confirm"
+      >
         Delete my account
       </Button>
     </div>
   );
 
   return (
-    <Modal open={open} onClose={busy ? () => {} : onClose} title="Delete your account" footer={footer} size="md" closeOnBackdrop={false}>
+    <Modal
+      open={open}
+      onClose={busy ? () => {} : onClose}
+      title="Delete your account"
+      footer={footer}
+      size="md"
+      closeOnBackdrop={false}
+    >
       <form id="delete-account-form" onSubmit={submit} className="space-y-4" noValidate>
         <div className="flex gap-3 p-3 rounded-xl bg-[var(--negative-bg)] text-[var(--negative)]">
           <FaExclamationTriangle className="w-4 h-4 mt-0.5 shrink-0" />
@@ -96,17 +115,27 @@ const DeleteAccountModal = ({ open, onClose, onExport }) => {
         />
 
         {error && (
-          <div role="alert" className="text-sm font-medium text-[var(--negative)] space-y-2" data-testid="delete-account-error">
+          <div
+            role="alert"
+            className="text-sm font-medium text-[var(--negative)] space-y-2"
+            data-testid="delete-account-error"
+          >
             <p>{error}</p>
             {openGroups.length > 0 && (
               <ul className="space-y-1">
                 {openGroups.map((g) => (
                   <li key={g.groupId} className="flex justify-between gap-3 text-[var(--text-primary)]">
-                    <Link to={`/group-expense/${g.groupId}`} onClick={onClose} className="font-semibold text-[var(--brand)] hover:underline truncate">
+                    <Link
+                      to={`/group-expense/${g.groupId}`}
+                      onClick={onClose}
+                      className="font-semibold text-[var(--brand)] hover:underline truncate"
+                    >
                       {g.groupName}
                     </Link>
                     <span className={g.balance > 0 ? 'text-[var(--positive)]' : 'text-[var(--negative)]'}>
-                      {g.balance > 0 ? `you are owed ${formatMoney(g.balance)}` : `you owe ${formatMoney(Math.abs(g.balance))}`}
+                      {g.balance > 0
+                        ? `you are owed ${formatMoney(g.balance)}`
+                        : `you owe ${formatMoney(Math.abs(g.balance))}`}
                     </span>
                   </li>
                 ))}

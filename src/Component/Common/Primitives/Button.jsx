@@ -30,7 +30,8 @@ export const Button = ({
     primary: 'tactile-btn-primary',
     secondary: 'tactile-btn-secondary',
     ghost: 'tactile-btn-ghost',
-    danger: 'bg-gradient-to-b from-red-600 to-red-700 text-white border border-red-800 shadow-md hover:from-red-700 hover:to-red-800 active:translate-y-0.5 active:shadow-inner',
+    danger:
+      'bg-gradient-to-b from-red-600 to-red-700 text-white border border-red-800 shadow-md hover:from-red-700 hover:to-red-800 active:translate-y-0.5 active:shadow-inner',
   };
 
   const isBtnDisabled = disabled || isLoading;
@@ -61,14 +62,7 @@ export const Button = ({
             fill="none"
             viewBox="0 0 24 24"
           >
-            <circle
-              className="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              strokeWidth="4"
-            ></circle>
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
             <path
               className="opacity-75"
               fill="currentColor"

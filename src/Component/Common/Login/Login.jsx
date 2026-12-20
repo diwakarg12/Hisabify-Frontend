@@ -116,12 +116,7 @@ export const Login = ({ setIsLogin }) => {
 
       {/* Submit Button */}
       <div className="pt-2">
-        <Button
-          type="submit"
-          variant="primary"
-          fullWidth
-          isLoading={authLoading}
-        >
+        <Button type="submit" variant="primary" fullWidth isLoading={authLoading}>
           Sign in
         </Button>
       </div>

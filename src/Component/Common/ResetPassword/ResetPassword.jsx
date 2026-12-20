@@ -72,7 +72,9 @@ export const ResetPassword = () => {
     // Same rule the server enforces (validator.isStrongPassword defaults).
     const strongPassword = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
     if (!strongPassword.test(form.newPassword)) {
-      setErrorMsg('Password must be at least 8 characters and include uppercase, lowercase, a number and a special character');
+      setErrorMsg(
+        'Password must be at least 8 characters and include uppercase, lowercase, a number and a special character',
+      );
       return;
     }
 
@@ -83,7 +85,7 @@ export const ResetPassword = () => {
           email: form.email.trim(),
           otp: form.otp.trim(),
           newPassword: form.newPassword,
-        })
+        }),
       ).unwrap();
 
       setSuccessMsg('Password updated successfully! Redirecting to sign in...');
@@ -158,12 +160,7 @@ export const ResetPassword = () => {
                 autoFocus
               />
 
-              <Button
-                type="submit"
-                variant="primary"
-                fullWidth
-                isLoading={authLoading}
-              >
+              <Button type="submit" variant="primary" fullWidth isLoading={authLoading}>
                 Send OTP
               </Button>
             </form>
@@ -171,14 +168,7 @@ export const ResetPassword = () => {
             /* STEP 2: Enter OTP & New Password Form */
             <form onSubmit={handleResetPassword} className="space-y-4">
               {/* Email (Readonly) */}
-              <Input
-                label="Email"
-                name="email"
-                type="email"
-                value={form.email}
-                disabled
-                leftIcon={FaEnvelope}
-              />
+              <Input label="Email" name="email" type="email" value={form.email} disabled leftIcon={FaEnvelope} />
 
               {/* OTP Field */}
               <Input
@@ -238,12 +228,7 @@ export const ResetPassword = () => {
               />
 
               <div className="pt-2 space-y-2">
-                <Button
-                  type="submit"
-                  variant="primary"
-                  fullWidth
-                  isLoading={authLoading}
-                >
+                <Button type="submit" variant="primary" fullWidth isLoading={authLoading}>
                   Update password
                 </Button>
 
@@ -280,9 +265,7 @@ export const ResetPassword = () => {
             <div className="w-14 h-14 rounded-2xl bg-[var(--brand-light)] text-[var(--brand)] flex items-center justify-center mx-auto shadow-sm">
               <FaShieldAlt className="w-7 h-7" />
             </div>
-            <h3 className="text-2xl font-extrabold text-[var(--text-primary)]">
-              Secure Account Recovery
-            </h3>
+            <h3 className="text-2xl font-extrabold text-[var(--text-primary)]">Secure Account Recovery</h3>
             <p className="text-xs text-[var(--text-secondary)] max-w-xs leading-relaxed">
               We protect your account with single-use OTP codes sent directly to your registered inbox.
             </p>
@@ -325,9 +308,7 @@ export const ResetPassword = () => {
             </div>
           </div>
 
-          <p className="text-xs text-[var(--text-muted)]">
-            HisabiFY Account Security System
-          </p>
+          <p className="text-xs text-[var(--text-muted)]">HisabiFY Account Security System</p>
         </div>
       </div>
     </div>

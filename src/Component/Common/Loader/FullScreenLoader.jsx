@@ -1,14 +1,14 @@
-import React from "react";
+import React from 'react';
 
-const FullScreenLoader = ({ show = true, message = "Please wait..." }) => {
+const FullScreenLoader = ({ show = true, message = 'Please wait...' }) => {
   if (!show) return null;
 
   return (
     <div
       className="fixed inset-0 z-[99999] flex flex-col items-center justify-center bg-black/40 animate-fadeIn"
       style={{
-        backdropFilter: "blur(8px)",
-        WebkitBackdropFilter: "blur(8px)",
+        backdropFilter: 'blur(8px)',
+        WebkitBackdropFilter: 'blur(8px)',
       }}
     >
       <div className="bg-[var(--surface-1)] border border-[var(--border)] p-6 sm:p-8 rounded-2xl shadow-2xl flex flex-col items-center space-y-4 max-w-xs mx-4 text-center transform scale-100 transition-all">
@@ -23,12 +23,8 @@ const FullScreenLoader = ({ show = true, message = "Please wait..." }) => {
         </div>
 
         <div className="space-y-1">
-          <p className="text-base font-extrabold text-[var(--text-primary)]">
-            {message}
-          </p>
-          <p className="text-xs font-medium text-[var(--text-secondary)]">
-            Processing your action...
-          </p>
+          <p className="text-base font-extrabold text-[var(--text-primary)]">{message}</p>
+          <p className="text-xs font-medium text-[var(--text-secondary)]">Processing your action...</p>
         </div>
       </div>
     </div>

@@ -16,11 +16,30 @@ import Invite from '../../Common/Invite/Invite';
 import { AddExpenseModal, SettleUpModal } from '../../Common/Lazy/LazyModals';
 import { useConfirm } from '../../Common/Modal/useConfirm';
 import LeaveGroupDialog from '../../Common/Account/LeaveGroupDialog';
-import { FaPlus, FaUsers, FaUserPlus, FaEllipsisV, FaTrashAlt, FaPen, FaCalendarAlt, FaSignOutAlt } from 'react-icons/fa';
+import {
+  FaPlus,
+  FaUsers,
+  FaUserPlus,
+  FaEllipsisV,
+  FaTrashAlt,
+  FaPen,
+  FaCalendarAlt,
+  FaSignOutAlt,
+} from 'react-icons/fa';
 
 const MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December'
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 const YEARS = [2024, 2025, 2026, 2027];
 
@@ -72,7 +91,9 @@ export const TeamList = () => {
 
   const balanceByGroup = useMemo(() => {
     const map = {};
-    (summary.data?.groups || []).forEach((g) => { map[g.groupId] = g; });
+    (summary.data?.groups || []).forEach((g) => {
+      map[g.groupId] = g;
+    });
     return map;
   }, [summary.data]);
   const monthReady = summary.month === monthKey;
@@ -101,11 +122,11 @@ export const TeamList = () => {
     }
 
     const isConfirmed = await confirm({
-      title: "Delete Group",
+      title: 'Delete Group',
       message: `Delete '${group.groupName}'? This action cannot be undone.`,
-      confirmText: "Delete Group",
-      cancelText: "Cancel",
-      variant: "danger",
+      confirmText: 'Delete Group',
+      cancelText: 'Cancel',
+      variant: 'danger',
     });
 
     if (isConfirmed) {
@@ -123,9 +144,7 @@ export const TeamList = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1">
         <div className="min-w-0 flex-1">
-          <h2 className="text-xl md:text-2xl font-bold text-[var(--text-primary)] leading-tight">
-            Groups
-          </h2>
+          <h2 className="text-xl md:text-2xl font-bold text-[var(--text-primary)] leading-tight">Groups</h2>
           <p className="text-xs md:text-sm text-[var(--text-secondary)] truncate">
             Manage your shared expenses and team split balances
           </p>
@@ -287,9 +306,7 @@ export const TeamList = () => {
                         <span className="text-[10px] uppercase font-bold text-[var(--text-secondary)] tracking-wider block">
                           You paid
                         </span>
-                        <span className="text-sm font-bold text-[var(--brand)]">
-                          {monthFigure(month?.myPaid)}
-                        </span>
+                        <span className="text-sm font-bold text-[var(--brand)]">{monthFigure(month?.myPaid)}</span>
                       </div>
                       <div className="text-right">
                         <span className="text-[10px] uppercase font-bold text-[var(--text-secondary)] tracking-wider block">
@@ -307,7 +324,8 @@ export const TeamList = () => {
                     {/* Bottom row: Your Position */}
                     <div className="flex items-center justify-between gap-2 pt-0.5">
                       <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
-                        Your position <span className="normal-case font-normal text-[10px] text-[var(--text-muted)]">(all-time)</span>
+                        Your position{' '}
+                        <span className="normal-case font-normal text-[10px] text-[var(--text-muted)]">(all-time)</span>
                       </span>
                       <Badge variant={net > 0 ? 'positive' : net < 0 ? 'negative' : 'neutral'}>
                         {net > 0
@@ -340,7 +358,10 @@ export const TeamList = () => {
                 </div>
 
                 {/* Action Buttons - Spacious 2-row layout */}
-                <div className="space-y-2 pt-4 mt-3 border-t border-[var(--border)]" onClick={(e) => e.stopPropagation()}>
+                <div
+                  className="space-y-2 pt-4 mt-3 border-t border-[var(--border)]"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <div className="grid grid-cols-2 gap-2 w-full">
                     <Button
                       size="sm"
@@ -351,12 +372,7 @@ export const TeamList = () => {
                     >
                       Invite
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      fullWidth
-                      onClick={() => openSettleWith(group._id, null)}
-                    >
+                    <Button size="sm" variant="secondary" fullWidth onClick={() => openSettleWith(group._id, null)}>
                       Settle up
                     </Button>
                   </div>
@@ -378,22 +394,14 @@ export const TeamList = () => {
       )}
 
       {/* Create Team Modal */}
-      {openAddGroup && (
-        <AddTeam user={user} onClose={() => setOpenAddGroup(false)} />
-      )}
+      {openAddGroup && <AddTeam user={user} onClose={() => setOpenAddGroup(false)} />}
 
       {/* Edit Team Modal */}
-      {editingGroup && (
-        <AddTeam user={user} editableData={editingGroup} onClose={() => setEditingGroup(null)} />
-      )}
+      {editingGroup && <AddTeam user={user} editableData={editingGroup} onClose={() => setEditingGroup(null)} />}
 
       {/* Invite Modal */}
       {openInviteGroupId && (
-        <Invite
-          openInvite={Boolean(openInviteGroupId)}
-          handleClose={closeInvite}
-          groupId={openInviteGroupId}
-        />
+        <Invite openInvite={Boolean(openInviteGroupId)} handleClose={closeInvite} groupId={openInviteGroupId} />
       )}
 
       {/* Add Expense Modal */}

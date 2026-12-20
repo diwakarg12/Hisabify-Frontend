@@ -1,6 +1,6 @@
-import { useDispatch } from "react-redux";
-import { FaWifi } from "react-icons/fa";
-import { checkAuth } from "../../../redux/authSlice";
+import { useDispatch } from 'react-redux';
+import { FaWifi } from 'react-icons/fa';
+import { checkAuth } from '../../../redux/authSlice';
 
 // Shown instead of a protected page when the first session check couldn't
 // reach the server. The session may still be valid, so the user isn't sent to

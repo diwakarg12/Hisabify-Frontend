@@ -10,12 +10,12 @@ const PAGE_SIZE = 20;
 const initialState = {
   items: [],
   hasMore: false,
-  listStatus: 'idle',      // 'idle' | 'loading' | 'loaded' | 'failed'
+  listStatus: 'idle', // 'idle' | 'loading' | 'loaded' | 'failed'
   moreStatus: 'idle',
   unreadCount: 0,
   pendingInvites: 0,
-  live: false,             // the live connection is up (polling slows down)
-  hidden: {},              // deleted on screen, waiting for the Undo window
+  live: false, // the live connection is up (polling slows down)
+  hidden: {}, // deleted on screen, waiting for the Undo window
 };
 
 /* Badge counts: cheap, polled and refreshed on signals. */
@@ -38,7 +38,7 @@ export const fetchNotifications = createAsyncThunk(
       return rejectWithValue(error.message);
     }
   },
-  { condition: (_, { getState }) => getState().notification.listStatus !== 'loading' }
+  { condition: (_, { getState }) => getState().notification.listStatus !== 'loading' },
 );
 
 /* The next older page. */
@@ -60,7 +60,7 @@ export const fetchMoreNotifications = createAsyncThunk(
       const s = getState().notification;
       return s.hasMore && s.moreStatus !== 'loading' && s.items.length > 0;
     },
-  }
+  },
 );
 
 export const markNotificationRead = createAsyncThunk('notification/markRead', async (id, { rejectWithValue }) => {
@@ -174,7 +174,9 @@ const notificationSlice = createSlice({
       })
 
       .addCase(markAllNotificationsRead.pending, (state) => {
-        state.items.forEach((n) => { n.isRead = true; });
+        state.items.forEach((n) => {
+          n.isRead = true;
+        });
         state.unreadCount = 0;
       })
 

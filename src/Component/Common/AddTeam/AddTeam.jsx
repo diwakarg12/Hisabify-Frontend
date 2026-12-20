@@ -58,8 +58,7 @@ const AddTeam = ({ onClose, user, editableData = null }) => {
   }, [editableData]);
 
   //#region Categories
-  const isExisting = (cat) =>
-    isEdit && initialCategoriesRef.current.some((c) => c.toLowerCase() === cat.toLowerCase());
+  const isExisting = (cat) => isEdit && initialCategoriesRef.current.some((c) => c.toLowerCase() === cat.toLowerCase());
 
   const lockedToast = (cat) =>
     toast.info(`"${cat}" is already used by this group and can't be removed, so old expenses keep their category.`);
@@ -86,9 +85,7 @@ const AddTeam = ({ onClose, user, editableData = null }) => {
   const addCustomCategory = () => {
     const typed = customCategoryInput.trim();
     if (!typed) return;
-    const already = selectedCategories.find(
-      (c) => c.toLowerCase() === typed.toLowerCase() || sameCategory(c, typed)
-    );
+    const already = selectedCategories.find((c) => c.toLowerCase() === typed.toLowerCase() || sameCategory(c, typed));
     if (already) {
       toast.info(`"${already}" is already in the list`);
       setCustomCategoryInput('');
@@ -102,7 +99,7 @@ const AddTeam = ({ onClose, user, editableData = null }) => {
   };
 
   const extraCategories = selectedCategories.filter(
-    (c) => !GROUP_CATEGORY_SUGGESTIONS.some((s) => sameCategory(s.name, c))
+    (c) => !GROUP_CATEGORY_SUGGESTIONS.some((s) => sameCategory(s.name, c)),
   );
   //#endregion
 
@@ -167,7 +164,7 @@ const AddTeam = ({ onClose, user, editableData = null }) => {
           groupName: teamDetails.groupName.trim(),
           description: teamDetails.description.trim(),
           categories: selectedCategories,
-        })
+        }),
       ).unwrap();
     } catch {
       // Nothing was created: keep the form so the user can fix it.
@@ -179,7 +176,7 @@ const AddTeam = ({ onClose, user, editableData = null }) => {
     const groupId = created?.group?._id;
     if (groupId && invitedMembers.length > 0) {
       const results = await Promise.allSettled(
-        invitedMembers.map((m) => dispatch(sendInvitation({ groupId, invitedTo: m._id, silent: true })).unwrap())
+        invitedMembers.map((m) => dispatch(sendInvitation({ groupId, invitedTo: m._id, silent: true })).unwrap()),
       );
       const failedNames = invitedMembers
         .filter((_, i) => results[i].status === 'rejected')
@@ -188,7 +185,7 @@ const AddTeam = ({ onClose, user, editableData = null }) => {
         toast.warn(
           `Group created, but ${
             failedNames.length === 1 ? '1 invitation' : `${failedNames.length} invitations`
-          } couldn't be sent (${failedNames.join(', ')}). Invite them from Manage members.`
+          } couldn't be sent (${failedNames.join(', ')}). Invite them from Manage members.`,
         );
       }
     }
@@ -212,7 +209,7 @@ const AddTeam = ({ onClose, user, editableData = null }) => {
             categories: selectedCategories,
           },
           groupId: editableData?._id,
-        })
+        }),
       ).unwrap();
       setLoading(false);
       onClose();
@@ -343,7 +340,12 @@ const AddTeam = ({ onClose, user, editableData = null }) => {
                 placeholder="Add your own (e.g. Snacks, Gym)"
               />
             </div>
-            <Button variant="secondary" icon={FaPlus} onClick={addCustomCategory} disabled={!customCategoryInput.trim()}>
+            <Button
+              variant="secondary"
+              icon={FaPlus}
+              onClick={addCustomCategory}
+              disabled={!customCategoryInput.trim()}
+            >
               Add
             </Button>
           </div>
@@ -357,7 +359,11 @@ const AddTeam = ({ onClose, user, editableData = null }) => {
                     key={c}
                     className={`${chipBase} bg-[var(--surface-1)] border-[var(--border-strong)] text-[var(--text-primary)] pr-1`}
                   >
-                    {locked ? <FaLock className="w-2.5 h-2.5 text-[var(--text-muted)]" /> : <span aria-hidden="true">🏷️</span>}
+                    {locked ? (
+                      <FaLock className="w-2.5 h-2.5 text-[var(--text-muted)]" />
+                    ) : (
+                      <span aria-hidden="true">🏷️</span>
+                    )}
                     {c}
                     {locked ? (
                       <span className="pr-2" />

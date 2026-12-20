@@ -18,11 +18,32 @@ import Badge from '../../Common/Primitives/Badge';
 import EmptyState from '../../Common/Primitives/EmptyState';
 // Dialogs load the first time they are opened (#9).
 import { AddExpenseModal, AddLendBorrowModal, SettleUpModal } from '../../Common/Lazy/LazyModals';
-import { FaPlus, FaHandHoldingUsd, FaReceipt, FaWallet, FaArrowUp, FaArrowDown, FaUsers, FaCalendarAlt, FaTrashAlt, FaQrcode } from 'react-icons/fa';
+import {
+  FaPlus,
+  FaHandHoldingUsd,
+  FaReceipt,
+  FaWallet,
+  FaArrowUp,
+  FaArrowDown,
+  FaUsers,
+  FaCalendarAlt,
+  FaTrashAlt,
+  FaQrcode,
+} from 'react-icons/fa';
 
 const MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December'
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 const YEARS = [2024, 2025, 2026, 2027];
 const CLOSED_SETTLE = { isOpen: false, groupId: null, fromKey: null, toKey: null };
@@ -44,7 +65,9 @@ export const Dashboard = () => {
   // Server balances per group (all-time), keyed by group id.
   const balanceByGroup = useMemo(() => {
     const map = {};
-    (summary.data?.groups || []).forEach((g) => { map[g.groupId] = g; });
+    (summary.data?.groups || []).forEach((g) => {
+      map[g.groupId] = g;
+    });
     return map;
   }, [summary.data]);
 
@@ -161,9 +184,10 @@ export const Dashboard = () => {
       .sort((a, b) => Math.abs(b.netBalance) - Math.abs(a.netBalance));
 
     // Fall back to top volume if everything is settled
-    const topContacts = unsettledContacts.length > 0
-      ? unsettledContacts.slice(0, 3)
-      : [...contacts].sort((a, b) => (b.lentTotal + b.borrowedTotal) - (a.lentTotal + a.borrowedTotal)).slice(0, 3);
+    const topContacts =
+      unsettledContacts.length > 0
+        ? unsettledContacts.slice(0, 3)
+        : [...contacts].sort((a, b) => b.lentTotal + b.borrowedTotal - (a.lentTotal + a.borrowedTotal)).slice(0, 3);
 
     return {
       topLendBorrowContacts: topContacts,
@@ -195,12 +219,8 @@ export const Dashboard = () => {
       {/* Page Header with Month Selector Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1">
         <div>
-          <h2 className="text-xl md:text-2xl font-bold text-[var(--text-primary)] leading-tight">
-            Dashboard
-          </h2>
-          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-            All-time group balances & monthly spending
-          </p>
+          <h2 className="text-xl md:text-2xl font-bold text-[var(--text-primary)] leading-tight">Dashboard</h2>
+          <p className="text-xs text-[var(--text-secondary)] mt-0.5">All-time group balances & monthly spending</p>
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
@@ -391,14 +411,16 @@ export const Dashboard = () => {
                                   </div>
                                 ))}
                               </div>
-                              <span className="text-xs text-[var(--text-muted)] ml-1">
-                                {allMembers.length} members
-                              </span>
+                              <span className="text-xs text-[var(--text-muted)] ml-1">{allMembers.length} members</span>
                             </div>
                           </div>
 
                           <Badge variant={net > 0 ? 'positive' : net < 0 ? 'negative' : 'neutral'}>
-                            {net > 0 ? `+${formatMoney(net)} to get` : net < 0 ? `-${formatMoney(Math.abs(net))} to give` : 'All clear'}
+                            {net > 0
+                              ? `+${formatMoney(net)} to get`
+                              : net < 0
+                                ? `-${formatMoney(Math.abs(net))} to give`
+                                : 'All clear'}
                           </Badge>
                         </div>
 
@@ -452,9 +474,7 @@ export const Dashboard = () => {
 
           {/* Right Column: Personal Spending (5 cols lg / 5 cols xl) */}
           <div className="lg:col-span-5 xl:col-span-5 space-y-4">
-            <h3 className="text-lg font-semibold text-[var(--text-primary)] px-0.5">
-              Personal spending
-            </h3>
+            <h3 className="text-lg font-semibold text-[var(--text-primary)] px-0.5">Personal spending</h3>
             <Card className="p-5 space-y-5 shadow-sm">
               <div className="flex flex-col pb-3 border-b border-[var(--border)] gap-1">
                 <div className="flex items-center justify-between">
@@ -476,17 +496,13 @@ export const Dashboard = () => {
                   Top categories
                 </h4>
                 {top3Categories.length === 0 ? (
-                  <p className="text-xs text-[var(--text-muted)] py-4 text-center">
-                    No personal expenses logged yet.
-                  </p>
+                  <p className="text-xs text-[var(--text-muted)] py-4 text-center">No personal expenses logged yet.</p>
                 ) : (
                   <div className="space-y-3">
                     {top3Categories.map((item) => (
                       <div key={item.category} className="space-y-1">
                         <div className="flex justify-between items-center text-xs">
-                          <span className="font-semibold text-[var(--text-primary)]">
-                            {item.info.label}
-                          </span>
+                          <span className="font-semibold text-[var(--text-primary)]">{item.info.label}</span>
                           <span className="font-medium text-[var(--text-secondary)] tabular-nums">
                             {formatMoney(item.amount)} ({item.percentage}%)
                           </span>
@@ -508,12 +524,7 @@ export const Dashboard = () => {
               </div>
 
               <div className="pt-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  fullWidth
-                  onClick={() => navigate('/myexpense')}
-                >
+                <Button size="sm" variant="secondary" fullWidth onClick={() => navigate('/myexpense')}>
                   View all personal expenses
                 </Button>
               </div>
@@ -523,12 +534,8 @@ export const Dashboard = () => {
             <div className="pt-2 space-y-3">
               <div className="flex items-center justify-between px-0.5">
                 <div>
-                  <h3 className="text-base md:text-lg font-bold text-[var(--text-primary)]">
-                    Lend & Borrow
-                  </h3>
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    Top pending balances
-                  </p>
+                  <h3 className="text-base md:text-lg font-bold text-[var(--text-primary)]">Lend & Borrow</h3>
+                  <p className="text-xs text-[var(--text-secondary)]">Top pending balances</p>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Button
@@ -585,7 +592,8 @@ export const Dashboard = () => {
                     <span>Top Balances</span>
                     {totalContactsCount > 0 && (
                       <span className="text-[10px] text-[var(--text-muted)] font-semibold lowercase">
-                        showing {topLendBorrowContacts.length} of {totalContactsCount} contact{totalContactsCount !== 1 ? 's' : ''}
+                        showing {topLendBorrowContacts.length} of {totalContactsCount} contact
+                        {totalContactsCount !== 1 ? 's' : ''}
                       </span>
                     )}
                   </div>
@@ -644,8 +652,8 @@ export const Dashboard = () => {
                                   isGet
                                     ? 'text-[var(--positive)]'
                                     : isGive
-                                    ? 'text-[var(--negative)]'
-                                    : 'text-[var(--text-muted)]'
+                                      ? 'text-[var(--negative)]'
+                                      : 'text-[var(--text-muted)]'
                                 }`}
                               >
                                 {isGet && '+'}
@@ -657,8 +665,8 @@ export const Dashboard = () => {
                                   isGet
                                     ? 'text-[var(--positive)]'
                                     : isGive
-                                    ? 'text-[var(--negative)]'
-                                    : 'text-[var(--text-muted)]'
+                                      ? 'text-[var(--negative)]'
+                                      : 'text-[var(--text-muted)]'
                                 }`}
                               >
                                 {isGet ? 'You get' : isGive ? 'You give' : 'Settled'}
@@ -697,10 +705,7 @@ export const Dashboard = () => {
       />
 
       {/* Dedicated Lend & Borrow Modal */}
-      <AddLendBorrowModal
-        isOpen={isLendBorrowOpen}
-        onClose={() => setIsLendBorrowOpen(false)}
-      />
+      <AddLendBorrowModal isOpen={isLendBorrowOpen} onClose={() => setIsLendBorrowOpen(false)} />
 
       {/* Settle Up Modal */}
       {settleModalData.isOpen && (

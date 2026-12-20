@@ -12,7 +12,11 @@ const RELOAD_FLAG = 'hisabify:chunk-reload';
 const RELOAD_WINDOW_MS = 30000;
 
 const readFlag = () => {
-  try { return sessionStorage.getItem(RELOAD_FLAG); } catch { return null; }
+  try {
+    return sessionStorage.getItem(RELOAD_FLAG);
+  } catch {
+    return null;
+  }
 };
 const writeFlag = (value) => {
   try {

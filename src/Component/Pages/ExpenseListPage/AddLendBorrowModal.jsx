@@ -10,8 +10,19 @@ import Button from '../../Common/Primitives/Button';
 import Input from '../../Common/Primitives/Input';
 import Modal from '../../Common/Modal/Modal';
 import {
-  FaTimes, FaHandHoldingUsd, FaCalendarAlt, FaUser, FaArrowUp, FaArrowDown, FaCheck, FaLock,
-  FaTrashAlt, FaPhoneAlt, FaUserCheck, FaUsers, FaExchangeAlt,
+  FaTimes,
+  FaHandHoldingUsd,
+  FaCalendarAlt,
+  FaUser,
+  FaArrowUp,
+  FaArrowDown,
+  FaCheck,
+  FaLock,
+  FaTrashAlt,
+  FaPhoneAlt,
+  FaUserCheck,
+  FaUsers,
+  FaExchangeAlt,
 } from 'react-icons/fa';
 
 // Add or edit a Lend & Borrow record (#5).
@@ -167,7 +178,12 @@ export const AddLendBorrowModal = ({
     for (const g of groups || []) {
       for (const m of g.members || []) {
         if (!m?._id || String(m._id) === String(user?._id)) continue;
-        push({ name: `${m.firstName || ''} ${m.lastName || ''}`.trim(), userId: String(m._id), hasAccount: true, from: 'group' });
+        push({
+          name: `${m.firstName || ''} ${m.lastName || ''}`.trim(),
+          userId: String(m._id),
+          hasAccount: true,
+          from: 'group',
+        });
       }
       for (const d of g.dummyMembers || []) push({ name: d.name, userId: null, hasAccount: false, from: 'guest' });
     }
@@ -203,7 +219,12 @@ export const AddLendBorrowModal = ({
     setShowSuggestions(true);
     // Typing a different name unlinks an account picked from the suggestions
     // (one found by phone/email stays linked while that field matches).
-    if (account && !account.viaLookup && !personLocked && value.trim().toLowerCase() !== String(account.name || '').toLowerCase()) {
+    if (
+      account &&
+      !account.viaLookup &&
+      !personLocked &&
+      value.trim().toLowerCase() !== String(account.name || '').toLowerCase()
+    ) {
       setAccount(null);
     }
   };
@@ -245,19 +266,23 @@ export const AddLendBorrowModal = ({
         if (!personLocked) data.counterparty = counterpartyPayload();
         await dispatch(editLendBorrow({ id: recordToEdit.id, data })).unwrap();
       } else {
-        await dispatch(addLendBorrow({
-          direction: type,
-          counterparty: counterpartyPayload(),
-          amount: parseRupeesToPaise(amount) / 100,
-          date,
-          note: note.trim(),
-        })).unwrap();
+        await dispatch(
+          addLendBorrow({
+            direction: type,
+            counterparty: counterpartyPayload(),
+            amount: parseRupeesToPaise(amount) / 100,
+            date,
+            note: note.trim(),
+          }),
+        ).unwrap();
       }
       setIsSubmitting(false);
       onClose();
     } catch (err) {
       setIsSubmitting(false);
-      setErrors({ submit: (typeof err === 'string' ? err : err?.message) || 'Failed to save record. Please try again.' });
+      setErrors({
+        submit: (typeof err === 'string' ? err : err?.message) || 'Failed to save record. Please try again.',
+      });
     }
   };
 
@@ -277,7 +302,9 @@ export const AddLendBorrowModal = ({
 
   const title = readOnly
     ? 'Lend / Borrow record'
-    : isEditMode ? 'Edit Lend / Borrow Record' : 'Record Lend / Borrow Amount';
+    : isEditMode
+      ? 'Edit Lend / Borrow Record'
+      : 'Record Lend / Borrow Amount';
 
   return (
     <Modal
@@ -293,7 +320,9 @@ export const AddLendBorrowModal = ({
         <div className="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between bg-[var(--surface-2)]/50">
           <div className="flex items-center gap-2">
             <FaHandHoldingUsd className="text-[var(--brand)] w-5 h-5" />
-            <h2 id="lend-borrow-title" className="text-lg font-bold text-[var(--text-primary)]">{title}</h2>
+            <h2 id="lend-borrow-title" className="text-lg font-bold text-[var(--text-primary)]">
+              {title}
+            </h2>
           </div>
           <button
             onClick={onClose}
@@ -308,7 +337,9 @@ export const AddLendBorrowModal = ({
           /* Created by "Move to Lend & Borrow" on a group settlement */
           <div className="p-5 space-y-4">
             <div className="p-4 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-center space-y-1">
-              <div className={`text-3xl font-extrabold tabular-nums ${recordToEdit.direction === 'lent' ? 'text-[var(--negative)]' : 'text-[var(--positive)]'}`}>
+              <div
+                className={`text-3xl font-extrabold tabular-nums ${recordToEdit.direction === 'lent' ? 'text-[var(--negative)]' : 'text-[var(--positive)]'}`}
+              >
                 {formatMoney(recordToEdit.amount)}
               </div>
               <p className="text-sm text-[var(--text-primary)] font-semibold">
@@ -321,12 +352,15 @@ export const AddLendBorrowModal = ({
             <p className="text-xs text-[var(--text-secondary)] flex items-start gap-2">
               <FaExchangeAlt className="w-3.5 h-3.5 mt-0.5 text-[var(--brand)] shrink-0" />
               <span>
-                This came from a settlement in <strong className="text-[var(--text-primary)]">{linked.groupName}</strong>.
-                To change or delete it, edit the settlement in that group.
+                This came from a settlement in{' '}
+                <strong className="text-[var(--text-primary)]">{linked.groupName}</strong>. To change or delete it, edit
+                the settlement in that group.
               </span>
             </p>
             <div className="flex gap-2">
-              <Button variant="secondary" fullWidth onClick={onClose} className="h-11">Close</Button>
+              <Button variant="secondary" fullWidth onClick={onClose} className="h-11">
+                Close
+              </Button>
               <Button
                 variant="primary"
                 fullWidth
@@ -429,18 +463,26 @@ export const AddLendBorrowModal = ({
                       className="w-full text-left px-3.5 py-2.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--brand-light)] hover:text-[var(--brand)] transition-colors flex items-center justify-between gap-2 cursor-pointer"
                     >
                       <span className="flex items-center gap-2 truncate">
-                        {s.userId ? <FaUserCheck className="w-3 h-3 text-[var(--positive)] shrink-0" /> : <FaUser className="w-3 h-3 text-[var(--brand)] shrink-0" />}
+                        {s.userId ? (
+                          <FaUserCheck className="w-3 h-3 text-[var(--positive)] shrink-0" />
+                        ) : (
+                          <FaUser className="w-3 h-3 text-[var(--brand)] shrink-0" />
+                        )}
                         <span className="truncate">{s.name}</span>
                       </span>
                       <span className="text-[10px] font-semibold text-[var(--text-muted)] shrink-0 flex items-center gap-1">
                         {s.userId ? (
                           <>On Hisabify · shared</>
                         ) : s.from === 'guest' ? (
-                          <><FaUsers className="w-2.5 h-2.5" /> Guest</>
+                          <>
+                            <FaUsers className="w-2.5 h-2.5" /> Guest
+                          </>
                         ) : s.phone ? (
                           formatPhone(s.phone)
                         ) : null}
-                        {account?.userId && account.userId === s.userId && <FaCheck className="w-3 h-3 text-[var(--brand)]" />}
+                        {account?.userId && account.userId === s.userId && (
+                          <FaCheck className="w-3 h-3 text-[var(--brand)]" />
+                        )}
                       </span>
                     </button>
                   ))}
@@ -464,7 +506,9 @@ export const AddLendBorrowModal = ({
                   error={errors.contact}
                 />
                 {lookupLine && (
-                  <p className="text-[11px] text-[var(--text-muted)] mt-1" data-testid="lookup-line">{lookupLine}</p>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-1" data-testid="lookup-line">
+                    {lookupLine}
+                  </p>
                 )}
               </div>
             )}

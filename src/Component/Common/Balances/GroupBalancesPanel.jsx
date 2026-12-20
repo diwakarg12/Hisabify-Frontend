@@ -15,7 +15,9 @@ const GroupBalancesPanel = ({ groupId, onSettle }) => {
   const view = entry?.data;
 
   const byKey = {};
-  (view?.parties || []).forEach((p) => { byKey[p.key] = p; });
+  (view?.parties || []).forEach((p) => {
+    byKey[p.key] = p;
+  });
   const name = (key) => partyDisplayName(byKey[key]);
   const myNet = view?.myNet || 0;
 
@@ -38,10 +40,18 @@ const GroupBalancesPanel = ({ groupId, onSettle }) => {
             <span
               className={`text-sm font-bold tabular-nums ${myNet > 0 ? 'text-[var(--positive)]' : myNet < 0 ? 'text-[var(--negative)]' : 'text-[var(--text-muted)]'}`}
             >
-              {myNet > 0 ? `You get ${formatMoney(myNet)}` : myNet < 0 ? `You give ${formatMoney(Math.abs(myNet))}` : 'All clear'}
+              {myNet > 0
+                ? `You get ${formatMoney(myNet)}`
+                : myNet < 0
+                  ? `You give ${formatMoney(Math.abs(myNet))}`
+                  : 'All clear'}
             </span>
           )}
-          {open ? <FaChevronUp className="w-3.5 h-3.5 text-[var(--text-secondary)]" /> : <FaChevronDown className="w-3.5 h-3.5 text-[var(--text-secondary)]" />}
+          {open ? (
+            <FaChevronUp className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
+          ) : (
+            <FaChevronDown className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
+          )}
         </div>
       </button>
 
@@ -72,7 +82,9 @@ const GroupBalancesPanel = ({ groupId, onSettle }) => {
                           <span className="truncate">{name(t.to)}</span>
                         </span>
                         <span className="flex items-center gap-2 shrink-0">
-                          <span className="font-bold tabular-nums text-[var(--text-primary)]">{formatMoney(t.amount)}</span>
+                          <span className="font-bold tabular-nums text-[var(--text-primary)]">
+                            {formatMoney(t.amount)}
+                          </span>
                           <button
                             type="button"
                             onClick={() => onSettle(t.from, t.to)}
@@ -87,12 +99,14 @@ const GroupBalancesPanel = ({ groupId, onSettle }) => {
                 )}
                 {view.unsettleable.length > 0 ? (
                   <p className="text-[10px] text-[var(--text-muted)] mt-2">
-                    Balances with former members ({formatMoney(view.unsettleable.reduce((s, p) => s + Math.abs(p.net), 0))}) can't be
-                    settled in the app, so the suggested payments leave them out.
+                    Balances with former members (
+                    {formatMoney(view.unsettleable.reduce((s, p) => s + Math.abs(p.net), 0))}) can't be settled in the
+                    app, so the suggested payments leave them out.
                   </p>
                 ) : view.residual !== 0 ? (
                   <p className="text-[10px] text-[var(--text-muted)] mt-2">
-                    Older records in this group don't add up by {formatMoney(Math.abs(view.residual))}, so the suggestions don't cover that amount.
+                    Older records in this group don't add up by {formatMoney(Math.abs(view.residual))}, so the
+                    suggestions don't cover that amount.
                   </p>
                 ) : null}
               </div>

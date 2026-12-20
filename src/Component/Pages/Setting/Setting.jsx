@@ -20,7 +20,9 @@ const Section = ({ id, title, hint, children, sectionRef }) => (
   <Card>
     <section ref={sectionRef} aria-labelledby={id} className="space-y-4">
       <div>
-        <h3 id={id} className="text-base font-bold text-[var(--text-primary)]">{title}</h3>
+        <h3 id={id} className="text-base font-bold text-[var(--text-primary)]">
+          {title}
+        </h3>
         {hint && <p className="text-xs text-[var(--text-secondary)] mt-0.5">{hint}</p>}
       </div>
       {children}
@@ -90,11 +92,20 @@ const Setting = () => {
         <ExpenseSettings />
       </Section>
 
-      <Section id="settings-notifications" title="Notifications" hint="Saved on your account. Turning one off stops new notifications of that kind.">
+      <Section
+        id="settings-notifications"
+        title="Notifications"
+        hint="Saved on your account. Turning one off stops new notifications of that kind."
+      >
         <NotificationSettings />
       </Section>
 
-      <Section id="settings-export" title="Your data" hint="Export your expenses as a spreadsheet (CSV) or a printable page." sectionRef={exportRef}>
+      <Section
+        id="settings-export"
+        title="Your data"
+        hint="Export your expenses as a spreadsheet (CSV) or a printable page."
+        sectionRef={exportRef}
+      >
         <ExportSection />
       </Section>
 
@@ -102,16 +113,24 @@ const Setting = () => {
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-[var(--text-primary)]">Email</p>
-            <p className="text-sm text-[var(--text-secondary)] truncate" data-testid="settings-email">{email}</p>
+            <p className="text-sm text-[var(--text-secondary)] truncate" data-testid="settings-email">
+              {email}
+            </p>
           </div>
-          <Button variant="secondary" size="sm" onClick={() => setEmailOpen(true)} data-testid="change-email">Change</Button>
+          <Button variant="secondary" size="sm" onClick={() => setEmailOpen(true)} data-testid="change-email">
+            Change
+          </Button>
         </div>
         <div className="pt-4 border-t border-[var(--border)] flex items-center justify-between gap-3 flex-wrap">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-[var(--negative)]">Delete account</p>
-            <p className="text-xs text-[var(--text-secondary)]">Removes your account and your own data. Can't be undone.</p>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Removes your account and your own data. Can't be undone.
+            </p>
           </div>
-          <Button variant="danger" size="sm" onClick={() => setDeleteOpen(true)} data-testid="delete-account">Delete account</Button>
+          <Button variant="danger" size="sm" onClick={() => setDeleteOpen(true)} data-testid="delete-account">
+            Delete account
+          </Button>
         </div>
       </Section>
 
