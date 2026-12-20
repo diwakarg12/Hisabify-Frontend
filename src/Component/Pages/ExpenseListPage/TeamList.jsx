@@ -14,7 +14,7 @@ import EmptyState from '../../Common/Primitives/EmptyState';
 import AddTeam from '../../Common/AddTeam/AddTeam';
 import Invite from '../../Common/Invite/Invite';
 import { AddExpenseModal, SettleUpModal } from '../../Common/Lazy/LazyModals';
-import { useConfirm } from '../../Common/Modal/ConfirmDialogContext';
+import { useConfirm } from '../../Common/Modal/useConfirm';
 import LeaveGroupDialog from '../../Common/Account/LeaveGroupDialog';
 import { FaPlus, FaUsers, FaUserPlus, FaEllipsisV, FaTrashAlt, FaPen, FaCalendarAlt, FaSignOutAlt } from 'react-icons/fa';
 
@@ -42,7 +42,6 @@ export const TeamList = () => {
   // { groupId, fromKey, toKey } or null
   const [openSettle, setOpenSettle] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
-  const [deletableGroup, setDeletableGroup] = useState(null);
   // Group being left (#12), or null.
   const [leavingGroup, setLeavingGroup] = useState(null);
 

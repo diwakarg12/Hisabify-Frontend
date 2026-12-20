@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import NotificationTile from './NotificationTile';
 import Modal from '../Modal/Modal';
-import { useConfirm } from '../Modal/ConfirmDialogContext';
+import { useConfirm } from '../Modal/useConfirm';
 import { FaTimes, FaBell, FaCheckDouble, FaBroom } from 'react-icons/fa';
 import {
   fetchNotifications,

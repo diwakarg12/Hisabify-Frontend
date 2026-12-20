@@ -61,7 +61,7 @@ export const ProfilePage = () => {
       setEditable(false);
       setMsg('Profile updated successfully');
       setTimeout(() => setMsg(''), 3000);
-    } catch (err) {
+    } catch {
       setIsSubmitting(false);
       setMsg('Could not update profile. Check connection.');
     }

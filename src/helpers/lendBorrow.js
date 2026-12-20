@@ -2,7 +2,7 @@
 // isLegacyLendBorrow mirrors server/src/utils/lendBorrow.js: keep them in sync.
 // Records come from GET /lend-borrow already seen from "my" side
 // (direction 'lent' | 'borrowed', counterparty { key, userId, name, phone }).
-import { formatMoney } from './formatters';
+import { formatMoney } from './formatters.js';
 
 const LEGACY_CATEGORIES = ['lentMoney', 'borrowedMoney'];
 // Whole word at the start: "Lent to Rahul". Not "Talent show" or "Lentils".

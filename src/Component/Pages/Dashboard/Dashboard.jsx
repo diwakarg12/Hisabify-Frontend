@@ -2,8 +2,8 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { getAllGroup } from '../../../redux/groupSlice';
-import { getExpenses, deleteExpense, selectExpenseList } from '../../../redux/expenseSlice';
-import { formatMoney, formatRelativeDate } from '../../../helpers/formatters';
+import { getExpenses, selectExpenseList } from '../../../redux/expenseSlice';
+import { formatMoney } from '../../../helpers/formatters';
 import { categoryInfo } from '../../../helpers/categories';
 import { calculatePersonalMonthSpend } from '../../../helpers/balanceCalculator';
 import { isLegacyLendBorrow, summarizeContacts } from '../../../helpers/lendBorrow';
@@ -18,7 +18,6 @@ import Badge from '../../Common/Primitives/Badge';
 import EmptyState from '../../Common/Primitives/EmptyState';
 // Dialogs load the first time they are opened (#9).
 import { AddExpenseModal, AddLendBorrowModal, SettleUpModal } from '../../Common/Lazy/LazyModals';
-import { useConfirm } from '../../Common/Modal/ConfirmDialogContext';
 import { FaPlus, FaHandHoldingUsd, FaReceipt, FaWallet, FaArrowUp, FaArrowDown, FaUsers, FaCalendarAlt, FaTrashAlt, FaQrcode } from 'react-icons/fa';
 
 const MONTHS = [
@@ -31,7 +30,6 @@ const CLOSED_SETTLE = { isOpen: false, groupId: null, fromKey: null, toKey: null
 export const Dashboard = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const confirm = useConfirm();
 
   const { user } = useSelector((state) => state.auth);
   const { groups = [], groupLoading } = useSelector((state) => state.group);

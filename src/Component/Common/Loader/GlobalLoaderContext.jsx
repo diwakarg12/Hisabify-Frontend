@@ -1,13 +1,11 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from "react";
+import React, { createContext, useState, useEffect, useRef } from "react";
 import FullScreenLoader from "./FullScreenLoader";
 
 const GlobalLoaderContext = createContext({
-  showLoader: (msg) => {},
+  showLoader: () => {},
   hideLoader: () => {},
-  startAsyncAction: async (asyncFn, msg) => {},
+  startAsyncAction: async () => {},
 });
-
-export const useGlobalLoader = () => useContext(GlobalLoaderContext);
 
 export const GlobalLoaderProvider = ({ children }) => {
   const [loading, setLoading] = useState(false);

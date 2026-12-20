@@ -16,7 +16,7 @@ import { fetchGroupBalances, toMonthKey } from '../../../redux/balanceSlice';
 import { getAllGroup } from '../../../redux/groupSlice';
 import usePolling from '../../../helpers/usePolling';
 import { useSignal } from '../../../realtime/signals';
-import { useConfirm } from '../../Common/Modal/ConfirmDialogContext';
+import { useConfirm } from '../../Common/Modal/useConfirm';
 import Modal from '../../Common/Modal/Modal';
 import {
   FaSearch,

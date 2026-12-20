@@ -14,7 +14,7 @@ import Button from '../../Common/Primitives/Button';
 import Input from '../../Common/Primitives/Input';
 import EmptyState from '../../Common/Primitives/EmptyState';
 import { AddLendBorrowModal } from '../../Common/Lazy/LazyModals';
-import { useConfirm } from '../../Common/Modal/ConfirmDialogContext';
+import { useConfirm } from '../../Common/Modal/useConfirm';
 import Modal from '../../Common/Modal/Modal';
 import {
   FaSearch,

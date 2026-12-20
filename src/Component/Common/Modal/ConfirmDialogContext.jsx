@@ -1,17 +1,8 @@
-import React, { createContext, useContext, useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import Button from '../Primitives/Button';
 import Modal from './Modal';
+import { ConfirmDialogContext } from './useConfirm';
 import { FaExclamationTriangle, FaTrashAlt, FaQuestionCircle } from 'react-icons/fa';
-
-const ConfirmDialogContext = createContext(null);
-
-export const useConfirm = () => {
-  const context = useContext(ConfirmDialogContext);
-  if (!context) {
-    throw new Error('useConfirm must be used within a ConfirmDialogProvider');
-  }
-  return context.confirm;
-};
 
 export const ConfirmDialogProvider = ({ children }) => {
   const [isOpen, setIsOpen] = useState(false);
