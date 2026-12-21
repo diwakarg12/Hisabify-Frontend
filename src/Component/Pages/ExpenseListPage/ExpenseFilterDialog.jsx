@@ -3,6 +3,7 @@ import Modal from '../../Common/Modal/Modal';
 import Button from '../../Common/Primitives/Button';
 
 // Filters for the expense pages (#15): month, category and (groups) member.
+// The Dashboard (#17) uses it for the month only (no category or member list).
 // Changes apply only on Apply; Reset goes back to
 // `defaults` (this month, everything) and applies at once.
 // value / defaults: { month, year, category, member }
@@ -18,7 +19,7 @@ const ExpenseFilterDialog = ({
   onApply,
   months,
   years,
-  categoryOptions,
+  categoryOptions = null,
   memberOptions = null,
 }) => {
   // The caller mounts the dialog when it opens, so each opening starts from `value`.
@@ -88,22 +89,24 @@ const ExpenseFilterDialog = ({
           </div>
         </div>
 
-        <label className="block">
-          <span className={LABEL}>Category</span>
-          <select
-            value={draft.category}
-            onChange={(e) => set({ category: e.target.value })}
-            className={FIELD}
-            data-testid="filter-category"
-          >
-            <option value="all">All categories</option>
-            {categoryOptions.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        {categoryOptions && (
+          <label className="block">
+            <span className={LABEL}>Category</span>
+            <select
+              value={draft.category}
+              onChange={(e) => set({ category: e.target.value })}
+              className={FIELD}
+              data-testid="filter-category"
+            >
+              <option value="all">All categories</option>
+              {categoryOptions.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         {memberOptions && (
           <label className="block">

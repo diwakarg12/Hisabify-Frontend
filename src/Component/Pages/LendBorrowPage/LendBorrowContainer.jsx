@@ -57,7 +57,10 @@ export const LendBorrowContainer = () => {
   const [selectedPersonKey, setSelectedPersonKey] = useState(null);
 
   // Status Filter: 'all' | 'get' | 'give' | 'settled'
-  const [statusFilter, setStatusFilter] = useState('all');
+  // The Dashboard (#17) can open the page already filtered (state.status).
+  const [statusFilter, setStatusFilter] = useState(() =>
+    STATUS_OPTIONS.some((o) => o.id === location.state?.status) ? location.state.status : 'all',
+  );
   const [isStatementOpen, setIsStatementOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
 

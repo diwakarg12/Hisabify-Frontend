@@ -11,10 +11,11 @@ import { fetchLendBorrow } from '../../../redux/lendBorrowSlice';
 import { useSignal } from '../../../realtime/signals';
 import { userKey } from '../../../helpers/expenseParties';
 import { fetchBalanceSummary, toMonthKey } from '../../../redux/balanceSlice';
-import PartyBalanceList from '../../Common/Balances/PartyBalanceList';
+import GroupCard from '../../Common/Balances/GroupCard';
 import Card from '../../Common/Primitives/Card';
 import Button from '../../Common/Primitives/Button';
-import Badge from '../../Common/Primitives/Badge';
+import Avatar from '../../Common/Primitives/Avatar';
+import ExpenseFilterDialog from '../ExpenseListPage/ExpenseFilterDialog';
 import EmptyState from '../../Common/Primitives/EmptyState';
 // Dialogs load the first time they are opened (#9).
 import { AddExpenseModal, AddLendBorrowModal, SettleUpModal } from '../../Common/Lazy/LazyModals';
@@ -26,9 +27,7 @@ import {
   FaArrowUp,
   FaArrowDown,
   FaUsers,
-  FaCalendarAlt,
-  FaTrashAlt,
-  FaQrcode,
+  FaFilter,
 } from 'react-icons/fa';
 
 const MONTHS = [
@@ -47,6 +46,33 @@ const MONTHS = [
 ];
 const YEARS = [2024, 2025, 2026, 2027];
 const CLOSED_SETTLE = { isOpen: false, groupId: null, fromKey: null, toKey: null };
+// .tactile-btn sets min-height and padding outside Tailwind's layers, hence "!" (#15).
+const TOOL_BTN = 'h-9! min-h-9!';
+// Literal class names, so Tailwind sees them.
+const TONES = {
+  positive: { chip: 'bg-[var(--positive-bg)] text-[var(--positive)]', text: 'text-[var(--positive)]' },
+  negative: { chip: 'bg-[var(--negative-bg)] text-[var(--negative)]', text: 'text-[var(--negative)]' },
+  brand: { chip: 'bg-[var(--brand-light)] text-[var(--brand)]', text: 'text-[var(--text-primary)]' },
+};
+
+// One figure of a compact totals strip (#17): icon chip, label, amount, hint.
+const StatCell = ({ as = 'div', icon, tone, label, hint, value, className = '', ...props }) =>
+  React.createElement(
+    as,
+    { className: `min-w-0 flex items-center gap-2.5 px-3 py-2.5 sm:px-4 sm:py-3 ${className}`, ...props },
+    <span
+      className={`hidden min-[360px]:flex w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl items-center justify-center ${tone.chip}`}
+    >
+      {icon}
+    </span>,
+    <span className="min-w-0">
+      <span className="block text-[11px] font-semibold text-[var(--text-secondary)] truncate">{label}</span>
+      <span className={`block text-lg sm:text-xl font-black tabular-nums leading-tight truncate ${tone.text}`}>
+        {value}
+      </span>
+      {hint && <span className="block text-[10px] leading-snug text-[var(--text-muted)]">{hint}</span>}
+    </span>,
+  );
 
 export const Dashboard = () => {
   const dispatch = useDispatch();
@@ -61,6 +87,7 @@ export const Dashboard = () => {
   const [isLendBorrowOpen, setIsLendBorrowOpen] = useState(false);
   const [selectedGroupId, setSelectedGroupId] = useState(null);
   const [settleModalData, setSettleModalData] = useState(CLOSED_SETTLE);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Server balances per group (all-time), keyed by group id.
   const balanceByGroup = useMemo(() => {
@@ -119,11 +146,25 @@ export const Dashboard = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch, monthKey]);
 
-  const youAreOwedTotal = summary.data?.totals?.youAreOwed || 0;
-  const youOweTotal = summary.data?.totals?.youOwe || 0;
+  // Group figures of the selected month (owner, 2026-12-22), in paise. Per
+  // group: paid - share of the month (settlements not counted), the same
+  // "will get / has to give" the group cards show; each group netted on its own.
+  const toP = (n) => Math.round(Number(n || 0) * 100);
+  const groupMonth = { getPaise: 0, givePaise: 0, paidPaise: 0 };
+  if (summary.month === monthKey) {
+    (summary.data?.groups || []).forEach((g) => {
+      if (!g.month) return;
+      const paid = toP(g.month.myPaid);
+      const net = paid - toP(g.month.myShare);
+      groupMonth.paidPaise += paid;
+      if (net > 0) groupMonth.getPaise += net;
+      else groupMonth.givePaise -= net;
+    });
+  }
+  // Spent (owner, 2026-12-22, for now): personal + what I paid in groups this
+  // month, not my share. The owner may change this after talking to the team.
   const personalMonthSpent = calculatePersonalMonthSpend(personalExpenses, selectedMonth, selectedYear);
-  const groupMonthShare = summary.month === monthKey ? summary.data?.monthTotals?.groupShare || 0 : 0;
-  const monthlySpent = personalMonthSpent + groupMonthShare;
+  const monthlySpent = (toP(personalMonthSpent) + groupMonth.paidPaise) / 100;
 
   // Top-3 category breakdown for personal spending in selected month
   const getPersonalCategoryBreakdown = () => {
@@ -155,7 +196,7 @@ export const Dashboard = () => {
       }))
       .sort((a, b) => b.amount - a.amount);
 
-    return sorted.slice(0, 3);
+    return sorted;
   };
 
   // Lend & Borrow records (shared, private and old ones), from my side.
@@ -174,7 +215,7 @@ export const Dashboard = () => {
   });
 
   // Top 2-3 people by pending amount, plus overall totals.
-  const { topLendBorrowContacts, totalReceivable, totalPayable, totalContactsCount } = useMemo(() => {
+  const { topLendBorrowContacts, totalReceivable, totalPayable, totalContactsCount, lendBorrowCounts } = useMemo(() => {
     const { list, totalYouWillGet, totalYouWillGive } = summarizeContacts(lendBorrowRecords);
     const contacts = list.map((c) => ({ ...c, entriesCount: c.transactions.length }));
 
@@ -190,6 +231,10 @@ export const Dashboard = () => {
         : [...contacts].sort((a, b) => b.lentTotal + b.borrowedTotal - (a.lentTotal + a.borrowedTotal)).slice(0, 3);
 
     return {
+      lendBorrowCounts: {
+        get: contacts.filter((c) => c.netBalance > 0).length,
+        give: contacts.filter((c) => c.netBalance < 0).length,
+      },
       topLendBorrowContacts: topContacts,
       totalReceivable: totalYouWillGet,
       totalPayable: totalYouWillGive,
@@ -197,7 +242,33 @@ export const Dashboard = () => {
     };
   }, [lendBorrowRecords]);
 
-  const top3Categories = getPersonalCategoryBreakdown();
+  // You'll get / give (owner, 2026-12-22): this month's groups + everything
+  // still open in Lend & Borrow (a loan doesn't reset each month).
+  const youAreOwedTotal = (groupMonth.getPaise + toP(totalReceivable)) / 100;
+  const youOweTotal = (groupMonth.givePaise + toP(totalPayable)) / 100;
+
+  // Personal categories of the month (#17): the top 3 plus "Other", for one bar and its rows.
+  const categoryBreakdown = getPersonalCategoryBreakdown();
+  const categoryTotal = categoryBreakdown.reduce((t, c) => t + c.amount, 0);
+  const categorySlices = categoryBreakdown.slice(0, 3).map((c) => ({
+    key: c.category,
+    label: c.info.label,
+    color: c.info.color,
+    amount: c.amount,
+    percentage: c.percentage,
+    share: (c.amount / categoryTotal) * 100,
+  }));
+  const otherAmount = categoryBreakdown.slice(3).reduce((t, c) => t + c.amount, 0);
+  if (otherAmount > 0) {
+    categorySlices.push({
+      key: 'other',
+      label: 'Other',
+      color: 'var(--text-muted)',
+      amount: otherAmount,
+      percentage: Math.round((otherAmount / categoryTotal) * 100),
+      share: (otherAmount / categoryTotal) * 100,
+    });
+  }
   const hasAnyData = groups.length > 0 || personalExpenses.length > 0 || personalEntry.totalCount > 0;
   const isLoading = groupLoading || expenseLoading;
 
@@ -214,137 +285,96 @@ export const Dashboard = () => {
     );
   }
 
+  const now = new Date();
+  const isThisMonth = selectedMonth === now.getMonth() && selectedYear === now.getFullYear();
+  const monthLabel = `${MONTHS[selectedMonth]} ${selectedYear}`;
+
   return (
-    <div className="space-y-6">
-      {/* Page Header with Month Selector Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1">
-        <div>
+    <div className="@container space-y-5">
+      {/* Header + toolbar (#17): Filters · Lend / Borrow · Add expense. Side by side
+          only when the page (not the screen) is wide enough: at 768 px the sidebar
+          leaves about 450 px. */}
+      <div className="flex flex-col @xl:flex-row @xl:items-center justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="text-xl md:text-2xl font-bold text-[var(--text-primary)] leading-tight">Dashboard</h2>
-          <p className="text-xs text-[var(--text-secondary)] mt-0.5">All-time group balances & monthly spending</p>
+          <p className="text-xs text-[var(--text-secondary)] mt-0.5 truncate" data-testid="dash-month">
+            {monthLabel} · balances & spending
+          </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
-          {/* Top row on mobile: Month/Year Selection Bar + Lend/Borrow Button */}
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            {/* Month & Year Selection Bar */}
-            <div className="flex-1 sm:flex-initial flex items-center justify-between sm:justify-start gap-1 bg-[var(--surface-2)] p-1 rounded-xl border border-[var(--border)] shadow-sm">
-              <FaCalendarAlt className="text-[var(--brand)] w-3.5 h-3.5 ml-2 shrink-0" />
-              <select
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                className="bg-transparent text-xs font-semibold text-[var(--text-primary)] py-1.5 px-1.5 focus:outline-none cursor-pointer"
-                aria-label="Select month"
-              >
-                {MONTHS.map((m, idx) => (
-                  <option key={idx} value={idx}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={selectedYear}
-                onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="bg-transparent text-xs font-semibold text-[var(--text-primary)] py-1.5 px-1.5 focus:outline-none cursor-pointer border-l border-[var(--border)]"
-                aria-label="Select year"
-              >
-                {YEARS.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => setIsLendBorrowOpen(true)}
-              icon={FaHandHoldingUsd}
-              className="shrink-0 font-medium h-10 text-xs"
-            >
-              Lend / Borrow
-            </Button>
-          </div>
-
-          {/* Add Expense Button: Full width below on mobile, auto width on desktop */}
+        <div className="flex items-center gap-2 w-full @xl:w-auto" data-testid="dash-toolbar">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setFiltersOpen(true)}
+            icon={FaFilter}
+            ariaLabel={`Filters${isThisMonth ? '' : ` (${monthLabel})`}`}
+            className={`${TOOL_BTN} relative shrink-0 w-9 px-0! sm:w-auto sm:px-3!`}
+            data-testid="filters-button"
+          >
+            <span className="hidden sm:inline">Filters</span>
+            {!isThisMonth && (
+              <span className="absolute -top-1.5 -right-1.5 sm:static min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--brand)] text-white text-[10px] font-bold leading-[18px] text-center">
+                1
+              </span>
+            )}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setIsLendBorrowOpen(true)}
+            icon={FaHandHoldingUsd}
+            className={`${TOOL_BTN} flex-1 @xl:flex-none min-w-0 whitespace-nowrap px-3!`}
+            data-testid="lend-borrow-button"
+          >
+            Lend / Borrow
+          </Button>
           <Button
             size="sm"
             variant="primary"
-            fullWidth
             onClick={() => {
               setSelectedGroupId(null);
               setIsAddExpenseOpen(true);
             }}
             icon={FaPlus}
-            className="sm:w-auto font-semibold h-10 text-xs sm:text-sm"
+            ariaLabel="Add expense"
+            className={`${TOOL_BTN} shrink-0 whitespace-nowrap px-3!`}
+            data-testid="add-expense"
           >
-            Add expense
+            <span className="sm:hidden">Expense</span>
+            <span className="hidden sm:inline">Add expense</span>
           </Button>
         </div>
       </div>
 
-      {/* 1. Metric Summary Cards Row - Explicit Left Alignment */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {/* You Will Get */}
-        <Card className="p-4 sm:p-5 border-l-4 border-l-[var(--positive)] shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between gap-3 text-left w-full">
-            <div className="min-w-0 flex-1 text-left">
-              <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">
-                You will get
-              </span>
-              <div className="text-2xl md:text-3xl font-extrabold text-[var(--positive)] tabular-nums truncate">
-                {formatMoney(youAreOwedTotal)}
-              </div>
-              <span className="text-[11px] font-medium text-[var(--text-muted)] mt-1 block truncate">
-                All-time, across your groups
-              </span>
-            </div>
-            <div className="w-11 h-11 rounded-xl bg-emerald-500/10 text-[var(--positive)] flex items-center justify-center shrink-0">
-              <FaArrowDown className="w-5 h-5" />
-            </div>
-          </div>
-        </Card>
-
-        {/* You Have To Give */}
-        <Card className="p-4 sm:p-5 border-l-4 border-l-[var(--negative)] shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between gap-3 text-left w-full">
-            <div className="min-w-0 flex-1 text-left">
-              <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">
-                You have to give
-              </span>
-              <div className="text-2xl md:text-3xl font-extrabold text-[var(--negative)] tabular-nums truncate">
-                {formatMoney(youOweTotal)}
-              </div>
-              <span className="text-[11px] font-medium text-[var(--text-muted)] mt-1 block truncate">
-                All-time, across your groups
-              </span>
-            </div>
-            <div className="w-11 h-11 rounded-xl bg-rose-500/10 text-[var(--negative)] flex items-center justify-center shrink-0">
-              <FaArrowUp className="w-5 h-5" />
-            </div>
-          </div>
-        </Card>
-
-        {/* Spent This Month */}
-        <Card className="p-4 sm:p-5 border-l-4 border-l-[var(--brand)] shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between gap-3 text-left w-full">
-            <div className="min-w-0 flex-1 text-left">
-              <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider block mb-1">
-                Spent in {MONTHS[selectedMonth]}
-              </span>
-              <div className="text-2xl md:text-3xl font-extrabold text-[var(--text-primary)] tabular-nums truncate">
-                {formatMoney(monthlySpent)}
-              </div>
-              <span className="text-[11px] font-semibold text-[var(--brand)] mt-1 block truncate">
-                Duration: {MONTHS[selectedMonth]} {selectedYear}
-              </span>
-            </div>
-            <div className="w-11 h-11 rounded-xl bg-[var(--brand-light)] text-[var(--brand)] flex items-center justify-center shrink-0">
-              <FaWallet className="w-5 h-5" />
-            </div>
-          </div>
-        </Card>
+      {/* Top figures (#17): one compact strip. Phones: get · give, then spent below. */}
+      <div
+        className="grid grid-cols-2 @xl:grid-cols-3 rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] shadow-[var(--shadow-3d)] overflow-hidden"
+        data-testid="dash-totals"
+      >
+        <StatCell
+          icon={<FaArrowDown className="w-3.5 h-3.5" />}
+          tone={TONES.positive}
+          label="You'll get"
+          hint={`${MONTHS[selectedMonth].slice(0, 3)} groups + L&B`}
+          value={formatMoney(youAreOwedTotal)}
+        />
+        <StatCell
+          icon={<FaArrowUp className="w-3.5 h-3.5" />}
+          tone={TONES.negative}
+          label="You'll give"
+          hint={`${MONTHS[selectedMonth].slice(0, 3)} groups + L&B`}
+          value={formatMoney(youOweTotal)}
+          className="border-l border-[var(--border)]"
+        />
+        <StatCell
+          icon={<FaWallet className="w-3.5 h-3.5" />}
+          tone={TONES.brand}
+          label={`Spent in ${MONTHS[selectedMonth]}`}
+          hint="personal + paid in groups"
+          value={formatMoney(monthlySpent)}
+          className="col-span-2 @xl:col-span-1 border-t @xl:border-t-0 @xl:border-l border-[var(--border)]"
+        />
       </div>
 
       {/* Empty State for New User */}
@@ -357,15 +387,14 @@ export const Dashboard = () => {
           icon={FaReceipt}
         />
       ) : (
-        /* Asymmetric 12-Column Responsive Layout for Desktop */
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column: Groups List (7 cols lg / 7 cols xl) */}
-          <div className="lg:col-span-7 xl:col-span-7 space-y-4">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          {/* Left: groups, the same card as the Groups page (#17) */}
+          <div className="xl:col-span-7 space-y-3">
             <div className="flex items-center justify-between px-0.5">
-              <h3 className="text-lg font-semibold text-[var(--text-primary)] flex items-center gap-2">
+              <h3 className="text-base md:text-lg font-semibold text-[var(--text-primary)] flex items-center gap-2">
                 <FaUsers className="text-[var(--brand)]" /> Your groups
               </h3>
-              <Button size="sm" variant="ghost" onClick={() => navigate('/teamlist')}>
+              <Button size="sm" variant="ghost" onClick={() => navigate('/teamlist')} className="text-xs">
                 View all ({groups.length})
               </Button>
             </div>
@@ -378,323 +407,257 @@ export const Dashboard = () => {
                 </Button>
               </Card>
             ) : (
-              <div className={`grid grid-cols-1 ${groups.length > 1 ? 'sm:grid-cols-2' : ''} gap-4`}>
-                {groups.map((group) => {
-                  const gData = balanceByGroup[group._id];
-                  const net = gData?.myNet || 0;
-                  const allMembers = (group.members || []).concat(group.dummyMembers || []);
-
-                  return (
-                    <Card
-                      key={group._id}
-                      interactive
-                      onClick={() => navigate(`/group-expense/${group._id}`)}
-                      className="flex flex-col justify-between h-full p-5 space-y-4 shadow-sm hover:shadow-md transition-shadow"
-                    >
-                      <div>
-                        {/* Group Header */}
-                        <div className="flex items-start justify-between gap-2 mb-3">
-                          <div>
-                            <h4 className="font-semibold text-base text-[var(--text-primary)] group-hover:text-[var(--brand)] transition-colors">
-                              {group.groupName}
-                            </h4>
-                            {/* Member initial avatars */}
-                            <div className="flex items-center gap-1 mt-1">
-                              <div className="flex -space-x-1.5 overflow-hidden">
-                                {allMembers.slice(0, 4).map((m, idx) => (
-                                  <div
-                                    key={idx}
-                                    className="w-5 h-5 rounded-full bg-[var(--surface-2)] border border-[var(--border)] text-[9px] font-bold text-[var(--text-secondary)] flex items-center justify-center shrink-0 uppercase"
-                                    title={m.firstName || m.name}
-                                  >
-                                    {(m.firstName || m.name || '?')[0]}
-                                  </div>
-                                ))}
-                              </div>
-                              <span className="text-xs text-[var(--text-muted)] ml-1">{allMembers.length} members</span>
-                            </div>
-                          </div>
-
-                          <Badge variant={net > 0 ? 'positive' : net < 0 ? 'negative' : 'neutral'}>
-                            {net > 0
-                              ? `+${formatMoney(net)} to get`
-                              : net < 0
-                                ? `-${formatMoney(Math.abs(net))} to give`
-                                : 'All clear'}
-                          </Badge>
-                        </div>
-
-                        {/* Per-Person Balance Breakdown List */}
-                        <div className="my-3 space-y-1.5 bg-[var(--surface-2)] p-3 rounded-xl border border-[var(--border)] text-xs">
-                          {!gData ? (
-                            <span className="text-[var(--text-muted)] block text-center py-1">Loading balances…</span>
-                          ) : (
-                            <PartyBalanceList
-                              parties={gData.parties}
-                              monthLabel={summary.month === monthKey ? MONTHS[selectedMonth] : null}
-                              onSettle={(key) => openSettleWith(group._id, key)}
-                            />
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Card Action Buttons */}
-                      <div className="grid grid-cols-2 gap-2 pt-3 border-t border-[var(--border)]">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          fullWidth
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openSettleWith(group._id, null);
-                          }}
-                        >
-                          Settle up
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          fullWidth
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedGroupId(group._id);
-                            setIsAddExpenseOpen(true);
-                          }}
-                          icon={FaPlus}
-                        >
-                          Add expense
-                        </Button>
-                      </div>
-                    </Card>
-                  );
-                })}
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-4">
+                {groups.map((group) => (
+                  <GroupCard
+                    key={group._id}
+                    group={group}
+                    gData={balanceByGroup[group._id]}
+                    monthReady={summary.month === monthKey}
+                    monthName={MONTHS[selectedMonth]}
+                    year={selectedYear}
+                    onOpen={() => navigate(`/group-expense/${group._id}`)}
+                    onSettle={(key) => openSettleWith(group._id, key)}
+                    onAddExpense={() => {
+                      setSelectedGroupId(group._id);
+                      setIsAddExpenseOpen(true);
+                    }}
+                  />
+                ))}
               </div>
             )}
           </div>
 
-          {/* Right Column: Personal Spending (5 cols lg / 5 cols xl) */}
-          <div className="lg:col-span-5 xl:col-span-5 space-y-4">
-            <h3 className="text-lg font-semibold text-[var(--text-primary)] px-0.5">Personal spending</h3>
-            <Card className="p-5 space-y-5 shadow-sm">
-              <div className="flex flex-col pb-3 border-b border-[var(--border)] gap-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
-                    Total personal spent
-                  </span>
-                  <span className="text-2xl font-bold text-[var(--text-primary)] tabular-nums">
-                    {formatMoney(personalMonthSpent)}
-                  </span>
-                </div>
-                <span className="text-[11px] text-[var(--brand)] font-semibold">
-                  Duration: {MONTHS[selectedMonth]} {selectedYear}
-                </span>
-              </div>
-
-              {/* Horizontal Bar Breakdown */}
-              <div>
-                <h4 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-3">
-                  Top categories
-                </h4>
-                {top3Categories.length === 0 ? (
-                  <p className="text-xs text-[var(--text-muted)] py-4 text-center">No personal expenses logged yet.</p>
-                ) : (
-                  <div className="space-y-3">
-                    {top3Categories.map((item) => (
-                      <div key={item.category} className="space-y-1">
-                        <div className="flex justify-between items-center text-xs">
-                          <span className="font-semibold text-[var(--text-primary)]">{item.info.label}</span>
-                          <span className="font-medium text-[var(--text-secondary)] tabular-nums">
-                            {formatMoney(item.amount)} ({item.percentage}%)
-                          </span>
-                        </div>
-                        {/* Bar Track */}
-                        <div className="w-full h-2 bg-[var(--surface-2)] rounded-full overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-300"
-                            style={{
-                              width: `${Math.max(item.percentage, 5)}%`,
-                              backgroundColor: item.info.color,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="pt-2">
-                <Button size="sm" variant="secondary" fullWidth onClick={() => navigate('/myexpense')}>
-                  View all personal expenses
+          {/* Right: personal spending and Lend & Borrow */}
+          <div className="xl:col-span-5 space-y-6">
+            {/* Personal spending (#17): total, one category bar, top categories */}
+            <section className="space-y-3" data-testid="dash-personal">
+              <div className="flex items-center justify-between px-0.5">
+                <h3 className="text-base md:text-lg font-semibold text-[var(--text-primary)]">Personal spending</h3>
+                <Button size="sm" variant="ghost" onClick={() => navigate('/myexpense')} className="text-xs">
+                  View all →
                 </Button>
               </div>
-            </Card>
+              <Card className="p-4! sm:p-5! shadow-[var(--shadow-3d)]">
+                <div className="space-y-3.5">
+                  <div className="flex items-end justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="text-[11px] font-semibold text-[var(--text-secondary)] block">
+                        Spent in {monthLabel}
+                      </span>
+                      <span className="text-2xl font-black tabular-nums text-[var(--text-primary)] leading-tight">
+                        {formatMoney(personalMonthSpent)}
+                      </span>
+                    </div>
+                    {categoryBreakdown.length > 0 && (
+                      <span className="text-[11px] text-[var(--text-muted)] whitespace-nowrap pb-1">
+                        {categoryBreakdown.length} categor{categoryBreakdown.length === 1 ? 'y' : 'ies'}
+                      </span>
+                    )}
+                  </div>
 
-            {/* Redesigned Section: Lending & Borrowing (Top 2-3 People by Amount) */}
-            <div className="pt-2 space-y-3">
-              <div className="flex items-center justify-between px-0.5">
-                <div>
-                  <h3 className="text-base md:text-lg font-bold text-[var(--text-primary)]">Lend & Borrow</h3>
-                  <p className="text-xs text-[var(--text-secondary)]">Top pending balances</p>
+                  {categoryBreakdown.length === 0 ? (
+                    <div className="flex items-center justify-between gap-3 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] px-3 py-2.5">
+                      <span className="text-xs text-[var(--text-muted)]">
+                        No personal expenses in {MONTHS[selectedMonth]}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        icon={FaPlus}
+                        onClick={() => {
+                          setSelectedGroupId(null);
+                          setIsAddExpenseOpen(true);
+                        }}
+                        className={`${TOOL_BTN} shrink-0 px-3!`}
+                      >
+                        Add
+                      </Button>
+                    </div>
+                  ) : (
+                    <>
+                      {/* One bar: top 3 categories + Other */}
+                      <div
+                        className="flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-2)]"
+                        role="img"
+                        aria-label={categorySlices.map((c) => `${c.label} ${c.percentage}%`).join(', ')}
+                      >
+                        {categorySlices.map((c) => (
+                          <span
+                            key={c.key}
+                            className="h-full"
+                            style={{ width: `${c.share}%`, backgroundColor: c.color }}
+                          />
+                        ))}
+                      </div>
+                      <ul className="space-y-2" data-testid="dash-categories">
+                        {categorySlices.map((c) => (
+                          <li key={c.key} className="flex items-center gap-2.5 text-xs min-w-0">
+                            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
+                            <span className="flex-1 min-w-0 truncate font-semibold text-[var(--text-primary)]">
+                              {c.label}
+                            </span>
+                            <span className="tabular-nums font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                              {formatMoney(c.amount)}
+                            </span>
+                            <span className="w-9 text-right tabular-nums text-[var(--text-muted)]">
+                              {c.percentage}%
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
                 </div>
-                <div className="flex items-center gap-1.5">
+              </Card>
+            </section>
+
+            {/* Lend & Borrow (#17): the same totals strip as its page; tapping opens it filtered */}
+            <section className="space-y-3" data-testid="dash-lb">
+              <div className="flex items-center justify-between px-0.5 gap-2">
+                <h3 className="text-base md:text-lg font-semibold text-[var(--text-primary)]">Lend & Borrow</h3>
+                <div className="flex items-center gap-1">
                   <Button
                     size="sm"
                     variant="ghost"
                     onClick={() => setIsLendBorrowOpen(true)}
                     icon={FaPlus}
-                    className="text-xs font-semibold"
+                    className="text-xs"
                   >
                     Record
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => navigate('/lend-borrow')}
-                    className="text-xs font-semibold text-[var(--brand)]"
-                  >
-                    View all
+                  <Button size="sm" variant="ghost" onClick={() => navigate('/lend-borrow')} className="text-xs">
+                    View all →
                   </Button>
                 </div>
               </div>
 
-              <div className="tactile-card rounded-2xl p-5 bg-[var(--surface-1)] border border-[var(--border)] shadow-[var(--shadow-3d)] space-y-4">
-                {/* Calculated Summary Totals Bar */}
-                <div className="grid grid-cols-2 gap-3 p-3.5 bg-[var(--surface-2)] rounded-xl border border-[var(--border)]">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-[var(--positive)] animate-pulse" />
-                      <span className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
-                        You Will Get
-                      </span>
-                    </div>
-                    <div className="text-lg sm:text-xl font-black text-[var(--positive)] tabular-nums tracking-tight">
-                      {formatMoney(totalReceivable)}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1 border-l border-[var(--border)] pl-3">
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-[var(--negative)] animate-pulse" />
-                      <span className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
-                        You Will Give
-                      </span>
-                    </div>
-                    <div className="text-lg sm:text-xl font-black text-[var(--negative)] tabular-nums tracking-tight">
-                      {formatMoney(totalPayable)}
-                    </div>
-                  </div>
+              <Card className="p-0! overflow-hidden shadow-[var(--shadow-3d)]">
+                <div className="grid grid-cols-2 border-b border-[var(--border)]">
+                  {[
+                    {
+                      id: 'get',
+                      label: "You'll get",
+                      amount: totalReceivable,
+                      n: `from ${lendBorrowCounts.get}`,
+                      icon: <FaArrowDown className="w-3.5 h-3.5" />,
+                      tone: TONES.positive,
+                    },
+                    {
+                      id: 'give',
+                      label: "You'll give",
+                      amount: totalPayable,
+                      n: `to ${lendBorrowCounts.give}`,
+                      icon: <FaArrowUp className="w-3.5 h-3.5" />,
+                      tone: TONES.negative,
+                    },
+                  ].map((t, i) => (
+                    <StatCell
+                      key={t.id}
+                      as="button"
+                      onClick={() => navigate('/lend-borrow', { state: { status: t.id } })}
+                      title={`Open Lend & Borrow: ${t.label.toLowerCase()}`}
+                      icon={t.icon}
+                      tone={t.tone}
+                      label={t.label}
+                      hint={t.n}
+                      value={formatMoney(t.amount)}
+                      className={`text-left cursor-pointer hover:bg-[var(--surface-2)] transition-colors ${
+                        i ? 'border-l border-[var(--border)]' : ''
+                      }`}
+                      data-testid={`lb-total-${t.id}`}
+                    />
+                  ))}
                 </div>
 
-                {/* Top 2-3 Contacts by Max Pending Balance */}
-                <div>
-                  <div className="flex items-center justify-between text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-3">
-                    <span>Top Balances</span>
+                <div className="p-3 sm:p-4">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--text-secondary)] mb-2 px-0.5">
+                    <span className="uppercase tracking-wider">Top balances</span>
                     {totalContactsCount > 0 && (
-                      <span className="text-[10px] text-[var(--text-muted)] font-semibold lowercase">
-                        showing {topLendBorrowContacts.length} of {totalContactsCount} contact
-                        {totalContactsCount !== 1 ? 's' : ''}
+                      <span className="text-[var(--text-muted)] font-medium">
+                        {topLendBorrowContacts.length} of {totalContactsCount}
                       </span>
                     )}
                   </div>
 
                   {topLendBorrowContacts.length === 0 ? (
-                    <div className="py-6 text-center space-y-3">
-                      <p className="text-xs text-[var(--text-muted)] font-medium">
-                        No active lending or borrowing records logged yet.
-                      </p>
+                    <div className="py-4 text-center space-y-3">
+                      <p className="text-xs text-[var(--text-muted)]">No lending or borrowing records yet.</p>
                       <Button
                         size="sm"
                         variant="secondary"
                         onClick={() => setIsLendBorrowOpen(true)}
                         icon={FaPlus}
-                        className="text-xs font-bold"
+                        className={`${TOOL_BTN} px-3!`}
                       >
-                        Record Entry
+                        Record entry
                       </Button>
                     </div>
                   ) : (
-                    <div className="space-y-2.5">
+                    <ul className="divide-y divide-[var(--border)]">
                       {topLendBorrowContacts.map((contact) => {
                         const isGet = contact.netBalance > 0;
                         const isGive = contact.netBalance < 0;
-
+                        const tone = isGet
+                          ? 'text-[var(--positive)]'
+                          : isGive
+                            ? 'text-[var(--negative)]'
+                            : 'text-[var(--text-muted)]';
                         return (
-                          <div
-                            key={contact.key}
-                            onClick={() =>
-                              navigate(`/lend-borrow?contact=${encodeURIComponent(contact.key)}`, {
-                                state: { selectedContactKey: contact.key },
-                              })
-                            }
-                            className="p-3 bg-[var(--surface-2)]/60 hover:bg-[var(--surface-2)] rounded-xl border border-[var(--border)] hover:border-[var(--brand)]/40 transition-all cursor-pointer flex items-center justify-between gap-3 group shadow-xs"
-                            title={`Click to open ${contact.name}'s transaction details`}
-                          >
-                            {/* Left: Avatar + Name + Entries count */}
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="w-9 h-9 rounded-xl bg-[var(--brand-light)] text-[var(--brand)] font-black text-sm flex items-center justify-center shrink-0 border border-[var(--brand)]/20 group-hover:scale-105 transition-transform shadow-xs">
-                                {contact.name.charAt(0).toUpperCase()}
-                              </div>
-                              <div className="min-w-0">
-                                <h5 className="font-bold text-sm text-[var(--text-primary)] truncate group-hover:text-[var(--brand)] transition-colors">
+                          <li key={contact.key}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                navigate(`/lend-borrow?contact=${encodeURIComponent(contact.key)}`, {
+                                  state: { selectedContactKey: contact.key },
+                                })
+                              }
+                              className="w-full flex items-center gap-3 py-2.5 px-1 text-left rounded-lg hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
+                            >
+                              <Avatar src={contact.photo} name={contact.name} size="sm" />
+                              <span className="min-w-0 flex-1">
+                                <span className="block font-semibold text-sm text-[var(--text-primary)] truncate">
                                   {contact.name}
-                                </h5>
-                                <p className="text-[11px] text-[var(--text-muted)] font-medium">
-                                  {contact.entriesCount} transaction{contact.entriesCount !== 1 ? 's' : ''}
-                                </p>
-                              </div>
-                            </div>
-
-                            {/* Right: Net Calculation Amount & Label */}
-                            <div className="text-right shrink-0">
-                              <div
-                                className={`text-sm sm:text-base font-black tabular-nums tracking-tight ${
-                                  isGet
-                                    ? 'text-[var(--positive)]'
-                                    : isGive
-                                      ? 'text-[var(--negative)]'
-                                      : 'text-[var(--text-muted)]'
-                                }`}
-                              >
-                                {isGet && '+'}
-                                {isGive && '-'}
-                                {formatMoney(Math.abs(contact.netBalance))}
-                              </div>
-                              <span
-                                className={`text-[10px] font-bold uppercase tracking-wider block ${
-                                  isGet
-                                    ? 'text-[var(--positive)]'
-                                    : isGive
-                                      ? 'text-[var(--negative)]'
-                                      : 'text-[var(--text-muted)]'
-                                }`}
-                              >
-                                {isGet ? 'You get' : isGive ? 'You give' : 'Settled'}
+                                </span>
+                                <span className="block text-[11px] text-[var(--text-muted)]">
+                                  {contact.entriesCount} {contact.entriesCount === 1 ? 'entry' : 'entries'}
+                                </span>
                               </span>
-                            </div>
-                          </div>
+                              <span className="text-right shrink-0">
+                                <span className={`block text-sm font-black tabular-nums ${tone}`}>
+                                  {isGet ? '+' : isGive ? '-' : ''}
+                                  {formatMoney(Math.abs(contact.netBalance))}
+                                </span>
+                                <span className={`block text-[10px] font-bold uppercase tracking-wider ${tone}`}>
+                                  {isGet ? 'You get' : isGive ? 'You give' : 'Settled'}
+                                </span>
+                              </span>
+                            </button>
+                          </li>
                         );
                       })}
-                    </div>
+                    </ul>
                   )}
                 </div>
-
-                {/* Footer Link to Full Lend & Borrow Page */}
-                <div className="pt-1">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    fullWidth
-                    onClick={() => navigate('/lend-borrow')}
-                    className="font-bold text-xs h-10"
-                  >
-                    Open Full Lend & Borrow Ledger →
-                  </Button>
-                </div>
-              </div>
-            </div>
+              </Card>
+            </section>
           </div>
         </div>
+      )}
+
+      {filtersOpen && (
+        <ExpenseFilterDialog
+          open
+          onClose={() => setFiltersOpen(false)}
+          value={{ month: selectedMonth, year: selectedYear }}
+          defaults={{ month: now.getMonth(), year: now.getFullYear() }}
+          onApply={(v) => {
+            setSelectedMonth(v.month);
+            setSelectedYear(v.year);
+          }}
+          months={MONTHS}
+          years={YEARS}
+        />
       )}
 
       {/* Global Add Expense Modal */}
