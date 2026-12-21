@@ -65,7 +65,7 @@ export const Input = ({
             w-full h-11 px-3 text-base text-[var(--text-primary)] placeholder-[var(--text-muted)]
             ${LeftIcon ? 'pl-10' : ''}
             ${rightElement ? 'pr-12' : ''}
-            ${error ? 'border-[var(--negative)] focus:ring-[var(--negative-bg)]' : ''}
+            ${error ? 'border-[var(--negative)]' : ''}
           `}
           {...props}
         />

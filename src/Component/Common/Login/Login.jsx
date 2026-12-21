@@ -104,7 +104,7 @@ export const Login = ({ setIsLogin }) => {
             type="checkbox"
             checked={rememberMe}
             onChange={(e) => setRememberMe(e.target.checked)}
-            className="rounded border-[var(--border)] text-[var(--brand)] focus:ring-[var(--brand)]"
+            className="rounded border-[var(--border)] text-[var(--brand)] focus-visible:ring-[var(--brand)]"
           />
           <span>Remember me</span>
         </label>

@@ -184,7 +184,7 @@ export const Signup = ({ setIsLogin }) => {
             type="checkbox"
             checked={agree}
             onChange={(e) => setAgree(e.target.checked)}
-            className="mt-0.5 rounded border-[var(--border)] text-[var(--brand)] focus:ring-[var(--brand)]"
+            className="mt-0.5 rounded border-[var(--border)] text-[var(--brand)] focus-visible:ring-[var(--brand)]"
           />
           <span>I agree to the Terms of Service & Privacy Policy</span>
         </label>

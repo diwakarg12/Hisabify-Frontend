@@ -186,7 +186,7 @@ export const Modal = ({
               type="button"
               onClick={() => onCloseRef.current?.()}
               aria-label="Close"
-              className="shrink-0 w-9 h-9 -mr-1 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]"
+              className="shrink-0 w-9 h-9 -mr-1 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
             >
               <FaTimes className="w-4 h-4" />
             </button>

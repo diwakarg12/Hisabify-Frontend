@@ -95,7 +95,7 @@ const ProfilePhoto = ({ profile, setUserData, editable, onUploadingChange }) => 
           disabled={uploading}
           title="Change profile photo"
           aria-label="Change profile photo"
-          className="absolute bottom-0.5 right-0.5 w-8 h-8 rounded-full bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-white shadow-md flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[var(--brand)] disabled:opacity-60"
+          className="absolute bottom-0.5 right-0.5 w-8 h-8 rounded-full bg-[var(--brand)] hover:bg-[var(--brand-hover)] text-white shadow-md flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--brand)] disabled:opacity-60"
         >
           <FaCamera className="w-3.5 h-3.5" />
         </button>

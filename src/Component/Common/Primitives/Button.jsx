@@ -45,7 +45,7 @@ export const Button = ({
       className={`
         tactile-btn
         inline-flex items-center justify-center font-semibold rounded-lg
-        transition-all duration-150 ease-out focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#1F7A6C]
+        transition-all duration-150 ease-out focus:outline-none
         ${sizeClasses[size]}
         ${variantClasses[variant]}
         ${fullWidth ? 'w-full' : ''}
