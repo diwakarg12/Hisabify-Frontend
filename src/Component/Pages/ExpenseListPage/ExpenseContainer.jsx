@@ -51,8 +51,13 @@ import {
   canModifyExpense,
 } from '../../../helpers/expenseParties';
 import { cldUrl, cldThumb } from '../../../helpers/cloudinaryUrl';
+import ExpenseFilterDialog from './ExpenseFilterDialog';
 
 const EMPTY_LIST = [];
+const YEARS = [2024, 2025, 2026, 2027];
+// Toolbar buttons (#15): 36 px high. The base .tactile-btn style (outside the
+// Tailwind layers) sets min-height 44px and display, so overrides need "!".
+const TOOL_BTN = 'h-9! min-h-9!';
 
 export const ExpenseContainer = () => {
   const { groupId } = useParams();
@@ -66,6 +71,13 @@ export const ExpenseContainer = () => {
   useEffect(() => {
     if (groupId && groupsStatus === 'idle') dispatch(getAllGroup());
   }, [dispatch, groupId, groupsStatus]);
+  // Reset target for the Filters dialog: this month, everything (#15).
+  const [defaultFilters] = useState(() => ({
+    month: new Date().getMonth(),
+    year: new Date().getFullYear(),
+    category: 'all',
+    member: 'all',
+  }));
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   // Only the selected month is loaded (#9).
@@ -91,15 +103,26 @@ export const ExpenseContainer = () => {
   const [settleDefaults, setSettleDefaults] = useState(null);
   const [fullReceiptUrl, setFullReceiptUrl] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  // Phones only: whether the search box is open (always open from 640 px, and
+  // on the personal page, which has no Settle up to share the row with).
+  const [searchToggled, setSearchOpen] = useState(false);
+  const searchRef = useRef(null);
+  const searchOpen = searchToggled || !groupId;
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedMember, setSelectedMember] = useState('all');
   // Opening the page always reloads the shown month (quietly when it is
   // cached), and the group's balances.
   useEffect(() => {
     dispatch(getExpenses({ groupId: groupId || null, month: monthKey, isBackground: listEntry.status === 'loaded' }));
-    if (groupId) dispatch(fetchGroupBalances({ groupId, isBackground: true }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch, groupId]);
+
+  // The group's balances with the selected month's figures (#15): reloaded
+  // when the page opens and when the month changes.
+  useEffect(() => {
+    if (groupId) dispatch(fetchGroupBalances({ groupId, month: monthKey, isBackground: true }));
+  }, [dispatch, groupId, monthKey]);
 
   // Another month, or the shown month went stale (a change by me or, found by
   // the check below, by someone else): load it. A cached, fresh month is shown
@@ -127,7 +150,7 @@ export const ExpenseContainer = () => {
     }
     const result = await dispatch(checkExpenseStamp({ groupId: groupId || null }));
     if (result.payload?.changed && groupId) {
-      dispatch(fetchGroupBalances({ groupId, isBackground: true }));
+      dispatch(fetchGroupBalances({ groupId, month: monthKey, isBackground: true }));
     }
   };
   usePolling(checkForChanges, live ? 2 * 60 * 1000 : 15000, { resetKey: groupId || 'personal' });
@@ -288,6 +311,44 @@ export const ExpenseContainer = () => {
     'November',
     'December',
   ];
+
+  // Filters (#15): applied together from the dialog.
+  const filterValue = {
+    month: selectedMonth,
+    year: selectedYear,
+    category: selectedCategory,
+    member: selectedMember,
+  };
+  const applyFilters = (f) => {
+    setSelectedMonth(f.month);
+    setSelectedYear(f.year);
+    setSelectedCategory(f.category);
+    setSelectedMember(groupId ? f.member : 'all');
+  };
+  const categoryOptions =
+    group?.categories && group.categories.length > 0
+      ? group.categories.map((c) => ({ value: c, label: c }))
+      : CATEGORY_OPTIONS.map((c) => ({ value: c.value, label: c.label }));
+  const activeFilterCount =
+    (selectedMonth !== defaultFilters.month || selectedYear !== defaultFilters.year ? 1 : 0) +
+    (selectedCategory !== 'all' ? 1 : 0) +
+    (groupId && selectedMember !== 'all' ? 1 : 0);
+  const filterSummary = [
+    `${months[selectedMonth]} ${selectedYear}`,
+    selectedCategory !== 'all'
+      ? categoryOptions.find((c) => c.value === selectedCategory)?.label || selectedCategory
+      : null,
+    groupId && selectedMember !== 'all'
+      ? memberOptions.find((m) => m.id === selectedMember)?.name || 'Former member'
+      : null,
+    searchQuery.trim() ? `“${searchQuery.trim()}”` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const closeSearch = () => {
+    setSearchQuery('');
+    setSearchOpen(false);
+  };
 
   // Reusable Expense Detail Content Component
   const DetailContent = ({ expense, onCloseMobile }) => {
@@ -512,112 +573,113 @@ export const ExpenseContainer = () => {
         </p>
       </div>
 
-      {/* Row 1: Month Selection, Year Selection, and Settle Up Button */}
-      <div className={`grid ${groupId ? 'grid-cols-3' : 'grid-cols-2'} gap-2 w-full`}>
-        <select
-          value={selectedMonth}
-          onChange={(e) => setSelectedMonth(Number(e.target.value))}
-          className="tactile-input w-full h-11 px-3 text-xs sm:text-sm font-medium"
-        >
-          {months.map((m, idx) => (
-            <option key={idx} value={idx}>
-              {m}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={selectedYear}
-          onChange={(e) => setSelectedYear(Number(e.target.value))}
-          className="tactile-input w-full h-11 px-3 text-xs sm:text-sm font-medium"
-        >
-          {[2024, 2025, 2026, 2027].map((y) => (
-            <option key={y} value={y}>
-              {y}
-            </option>
-          ))}
-        </select>
-
-        {groupId && (
-          <Button size="sm" variant="secondary" fullWidth onClick={() => setIsSettleOpen(true)} className="h-11">
-            Settle up
-          </Button>
-        )}
-      </div>
-
-      {/* Row 2: Search Description or Category */}
-      <Input
-        placeholder="Search description or category..."
-        value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-        leftIcon={FaSearch}
-        className="w-full"
-      />
-
-      {/* Row 3: Category Filter + Member Filter (for groups) + Add Expense Button */}
-      <div className="flex items-center gap-2 w-full flex-wrap sm:flex-nowrap">
-        <select
-          value={selectedCategory}
-          onChange={(e) => setSelectedCategory(e.target.value)}
-          className={`tactile-input h-11 px-3 text-xs sm:text-sm font-medium border border-[var(--border)] rounded-lg box-border ${
-            groupId ? 'w-full sm:w-[35%]' : 'w-[60%]'
-          } shrink-0`}
-        >
-          <option value="all">All categories</option>
-          {group?.categories && group.categories.length > 0 ? (
-            group.categories.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))
-          ) : (
-            <>
-              {CATEGORY_OPTIONS.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </>
-          )}
-        </select>
-
-        {groupId && (
-          <select
-            value={selectedMember}
-            onChange={(e) => setSelectedMember(e.target.value)}
-            className="tactile-input h-11 px-3 text-xs sm:text-sm font-medium w-full sm:w-[35%] shrink-0 border border-[var(--border)] rounded-lg box-border"
+      {/* One toolbar row (#15): Filters (month, category, member, Settle up), search, Add expense */}
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-2 w-full" data-testid="expense-toolbar">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setFiltersOpen(true)}
+            icon={FaFilter}
+            ariaLabel={`Filters${activeFilterCount ? ` (${activeFilterCount} on)` : ''}`}
+            className={`${TOOL_BTN} relative shrink-0 w-9 px-0! sm:w-auto sm:px-3!`}
+            data-testid="filters-button"
           >
-            <option value="all">All Members</option>
-            {memberOptions.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        )}
+            <span className="hidden sm:inline">Filters</span>
+            {activeFilterCount > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 sm:static min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--brand)] text-white text-[10px] font-bold leading-[18px] text-center">
+                {activeFilterCount}
+              </span>
+            )}
+          </Button>
 
-        <Button
-          size="sm"
-          variant="primary"
-          onClick={() => {
-            setExpenseToEdit(null);
-            setIsAddExpenseOpen(true);
-          }}
-          icon={FaPlus}
-          className={`${groupId ? 'w-full sm:w-[30%]' : 'w-[40%]'} shrink-0 whitespace-nowrap h-11 text-xs sm:text-sm font-semibold`}
-        >
-          Add expense
-        </Button>
+          {/* Search: always open from 640 px; on phones an icon that opens it (#15). */}
+          <div className={`${searchOpen ? 'flex' : 'hidden sm:flex'} relative flex-1 min-w-0`}>
+            <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--text-secondary)] pointer-events-none" />
+            <input
+              ref={searchRef}
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') closeSearch();
+              }}
+              placeholder="Search"
+              aria-label="Search expenses"
+              className="tactile-input w-full h-9 pl-9 pr-9 text-base sm:text-sm [&::-webkit-search-cancel-button]:hidden"
+              data-testid="search-input"
+            />
+            {(searchToggled || searchQuery) && (
+              <button
+                type="button"
+                onClick={closeSearch}
+                aria-label={searchQuery ? 'Clear search' : 'Close search'}
+                className="absolute right-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--surface-2)]"
+                data-testid="search-close"
+              >
+                <FaTimes className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+          {!searchOpen && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setSearchOpen(true);
+                setTimeout(() => searchRef.current?.focus(), 0);
+              }}
+              ariaLabel="Search expenses"
+              className={`${TOOL_BTN} sm:hidden! shrink-0 w-9 px-0!`}
+              data-testid="search-button"
+            >
+              <FaSearch className="w-3.5 h-3.5" />
+            </Button>
+          )}
+
+          {/* Settle up (groups): in the middle; hidden on phones while search is open. */}
+          {groupId && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setSettlementToEdit(null);
+                setSettleDefaults(null);
+                setIsSettleOpen(true);
+              }}
+              icon={FaExchangeAlt}
+              className={`${TOOL_BTN} ${searchOpen ? 'hidden! sm:inline-flex!' : 'flex-1 sm:flex-none'} min-w-0 shrink-0 whitespace-nowrap px-3!`}
+              data-testid="settle-button"
+            >
+              Settle up
+            </Button>
+          )}
+
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={() => {
+              setExpenseToEdit(null);
+              setIsAddExpenseOpen(true);
+            }}
+            icon={FaPlus}
+            ariaLabel="Add expense"
+            className={`${TOOL_BTN} ${groupId ? '' : 'ml-auto'} shrink-0 whitespace-nowrap px-3!`}
+          >
+            <span className="hidden min-[360px]:inline">Add expense</span>
+            <span className="min-[360px]:hidden">Add</span>
+          </Button>
+        </div>
+        <p className="text-[11px] text-[var(--text-muted)] truncate" data-testid="filter-summary">
+          {filterSummary}
+        </p>
       </div>
 
       {groupId && (
         <GroupBalancesPanel
           groupId={groupId}
-          onSettle={(fromKey, toKey) => {
-            setSettlementToEdit(null);
-            setSettleDefaults({ fromKey, toKey });
-            setIsSettleOpen(true);
-          }}
+          monthKey={monthKey}
+          monthLabel={`${months[selectedMonth]} ${selectedYear}`}
         />
       )}
 
@@ -826,6 +888,21 @@ export const ExpenseContainer = () => {
         defaultGroupId={groupId}
         expenseToEdit={expenseToEdit}
       />
+
+      {/* Filters dialog (#15) */}
+      {filtersOpen && (
+        <ExpenseFilterDialog
+          open
+          onClose={() => setFiltersOpen(false)}
+          value={filterValue}
+          defaults={defaultFilters}
+          onApply={applyFilters}
+          months={months}
+          years={YEARS}
+          categoryOptions={categoryOptions}
+          memberOptions={groupId ? memberOptions : null}
+        />
+      )}
 
       {/* Settle Up Modal */}
       {isSettleOpen && (

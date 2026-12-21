@@ -10,6 +10,7 @@ import { FaTimes } from 'react-icons/fa';
 //
 // Two ways to use it:
 //   <Modal open onClose title="..." footer={...} size="md">body</Modal>   built-in panel
+//   size="full" / size="sheet": bottom sheet on phones (wide / narrow dialog from 640 px)
 //   <Modal open onClose panel={false} labelledBy="id">{own card}</Modal>   caller draws the card
 // backdropClassName, when given, replaces the default placement (justify/items/padding).
 
@@ -38,6 +39,8 @@ const SIZES = {
   lg: 'sm:max-w-lg',
   xl: 'sm:max-w-2xl',
   full: 'sm:max-w-3xl',
+  // Bottom sheet on phones, a narrow centred dialog from 640 px.
+  sheet: 'sm:max-w-md',
 };
 
 export const Modal = ({
@@ -156,7 +159,7 @@ export const Modal = ({
     if (closeOnBackdrop && downOnBackdrop.current && e.target === e.currentTarget) onCloseRef.current?.();
   };
 
-  const sheet = size === 'full';
+  const sheet = size === 'full' || size === 'sheet';
   const content = panel ? (
     <div
       role="dialog"

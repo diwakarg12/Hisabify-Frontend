@@ -9,7 +9,6 @@ import { userKey } from '../../../helpers/expenseParties';
 import PartyBalanceList from '../../Common/Balances/PartyBalanceList';
 import Card from '../../Common/Primitives/Card';
 import Button from '../../Common/Primitives/Button';
-import Badge from '../../Common/Primitives/Badge';
 import EmptyState from '../../Common/Primitives/EmptyState';
 import AddTeam from '../../Common/AddTeam/AddTeam';
 import Invite from '../../Common/Invite/Invite';
@@ -186,9 +185,11 @@ export const TeamList = () => {
             size="sm"
             onClick={() => setOpenAddGroup(true)}
             icon={FaPlus}
+            ariaLabel="Create group"
             className="shrink-0 whitespace-nowrap h-10"
           >
-            Create group
+            {/* Icon only on the narrowest phones, so the row fits at 320 px. */}
+            <span className="hidden min-[360px]:inline">Create group</span>
           </Button>
         </div>
       </div>
@@ -205,7 +206,6 @@ export const TeamList = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {groups.map((group) => {
             const gData = balanceByGroup[group._id];
-            const net = gData?.myNet || 0;
             const month = monthReady ? gData?.month : null;
             const monthFigure = (v) => (month ? formatMoney(v) : '…');
             const isOwner = String(group.createdBy?._id || group.createdBy) === String(user?._id);
@@ -298,7 +298,7 @@ export const TeamList = () => {
                         <span className="text-[10px] uppercase font-bold text-[var(--text-secondary)] tracking-wider block">
                           Group spend
                         </span>
-                        <span className="text-sm font-bold text-[var(--text-primary)]">
+                        <span className="text-[13px] min-[360px]:text-sm font-bold text-[var(--text-primary)] whitespace-nowrap">
                           {monthFigure(month?.totalSpend)}
                         </span>
                       </div>
@@ -306,13 +306,15 @@ export const TeamList = () => {
                         <span className="text-[10px] uppercase font-bold text-[var(--text-secondary)] tracking-wider block">
                           You paid
                         </span>
-                        <span className="text-sm font-bold text-[var(--brand)]">{monthFigure(month?.myPaid)}</span>
+                        <span className="text-[13px] min-[360px]:text-sm font-bold text-[var(--brand)] whitespace-nowrap">
+                          {monthFigure(month?.myPaid)}
+                        </span>
                       </div>
                       <div className="text-right">
                         <span className="text-[10px] uppercase font-bold text-[var(--text-secondary)] tracking-wider block">
                           Your share
                         </span>
-                        <span className="text-sm font-bold text-[var(--text-primary)]">
+                        <span className="text-[13px] min-[360px]:text-sm font-bold text-[var(--text-primary)] whitespace-nowrap">
                           {monthFigure(month?.myShare)}
                         </span>
                       </div>
@@ -321,33 +323,36 @@ export const TeamList = () => {
                       </span>
                     </div>
 
-                    {/* Bottom row: Your Position */}
+                    {/* Bottom row: what I have paid in this group since it started (#15) */}
                     <div className="flex items-center justify-between gap-2 pt-0.5">
-                      <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
-                        Your position{' '}
+                      <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider min-w-0">
+                        Your total spend{' '}
                         <span className="normal-case font-normal text-[10px] text-[var(--text-muted)]">(all-time)</span>
                       </span>
-                      <Badge variant={net > 0 ? 'positive' : net < 0 ? 'negative' : 'neutral'}>
-                        {net > 0
-                          ? `You will get ${formatMoney(net)}`
-                          : net < 0
-                            ? `You have to give ${formatMoney(Math.abs(net))}`
-                            : 'All clear'}
-                      </Badge>
+                      <span
+                        className="text-sm font-bold tabular-nums whitespace-nowrap text-[var(--text-primary)]"
+                        data-testid="all-time-spend"
+                      >
+                        {gData?.allTime ? formatMoney(gData.allTime.myPaid) : '…'}
+                      </span>
                     </div>
                   </div>
 
                   {/* Per-Member Balance Breakdown List */}
                   <div className="mt-4 pt-1 space-y-2 text-xs">
                     <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider block mb-2">
-                      Member balances
+                      Member balances{' '}
+                      <span className="normal-case font-normal text-[10px] text-[var(--text-muted)]">
+                        ({MONTHS[selectedMonth]} {selectedYear})
+                      </span>
                     </span>
                     {!gData ? (
                       <span className="text-[var(--text-muted)] italic block py-1">Loading balances…</span>
                     ) : (
                       <div className="space-y-1.5">
                         <PartyBalanceList
-                          parties={gData.parties}
+                          parties={month ? gData.parties : gData.parties.map((p) => ({ ...p, month: undefined }))}
+                          period="month"
                           monthLabel={month ? MONTHS[selectedMonth] : null}
                           onSettle={(key) => openSettleWith(group._id, key)}
                           limit={Infinity}
