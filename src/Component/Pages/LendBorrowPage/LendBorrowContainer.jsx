@@ -3,15 +3,21 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { fetchLendBorrow, deleteLendBorrow } from '../../../redux/lendBorrowSlice';
 import { useSignal } from '../../../realtime/signals';
-import { summarizeContacts, contactKeyFromParam, whatsappUrl } from '../../../helpers/lendBorrow';
+import {
+  summarizeContacts,
+  contactKeyFromParam,
+  whatsappUrl,
+  LB_STATUS_OPTIONS as STATUS_OPTIONS,
+} from '../../../helpers/lendBorrow';
 import { formatMoney, formatOkCreditDate, formatTimeOnly } from '../../../helpers/formatters';
 import Card from '../../Common/Primitives/Card';
 import Button from '../../Common/Primitives/Button';
-import Input from '../../Common/Primitives/Input';
+import Avatar from '../../Common/Primitives/Avatar';
 import EmptyState from '../../Common/Primitives/EmptyState';
 import { AddLendBorrowModal } from '../../Common/Lazy/LazyModals';
 import { useConfirm } from '../../Common/Modal/useConfirm';
 import Modal from '../../Common/Modal/Modal';
+import LendBorrowFilterDialog from './LendBorrowFilterDialog';
 import {
   FaSearch,
   FaPlus,
@@ -27,7 +33,11 @@ import {
   FaTimes,
   FaUserCheck,
   FaExchangeAlt,
+  FaFilter,
 } from 'react-icons/fa';
+
+// .tactile-btn sets min-height and padding outside Tailwind's layers, hence "!" (#15).
+const TOOL_BTN = 'h-9! min-h-9!';
 
 export const LendBorrowContainer = () => {
   const dispatch = useDispatch();
@@ -49,6 +59,7 @@ export const LendBorrowContainer = () => {
   // Status Filter: 'all' | 'get' | 'give' | 'settled'
   const [statusFilter, setStatusFilter] = useState('all');
   const [isStatementOpen, setIsStatementOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
     dispatch(fetchLendBorrow());
@@ -90,6 +101,20 @@ export const LendBorrowContainer = () => {
     totalYouWillGet,
     totalYouWillGive,
   } = useMemo(() => summarizeContacts(records), [records]);
+
+  // How many contacts each filter holds (all contacts, before search).
+  const statusCounts = useMemo(() => {
+    const all = Object.values(contactsMap);
+    return {
+      all: all.length,
+      get: all.filter((c) => c.netBalance > 0).length,
+      give: all.filter((c) => c.netBalance < 0).length,
+      settled: all.filter((c) => c.netBalance === 0).length,
+    };
+  }, [contactsMap]);
+  const statusLabel = STATUS_OPTIONS.find((o) => o.id === statusFilter)?.label || 'All contacts';
+  // Tapping a total filters to it; tapping it again clears the filter (#16).
+  const toggleStatus = (id) => setStatusFilter((cur) => (cur === id ? 'all' : id));
 
   // Filtered contacts list
   const contactsList = useMemo(() => {
@@ -208,114 +233,155 @@ export const LendBorrowContainer = () => {
 
   return (
     <div className="max-w-7xl mx-auto w-full">
-      {/* 1. OVERALL TOTALS BANNER (ONLY SHOWN ON MAIN CONTACTS OVERVIEW SCREEN) */}
+      {/* 1. TOTALS: one compact strip, both halves side by side at every width (#16).
+          Tapping a half filters the list to it; tapping again clears the filter. */}
       {!selectedPersonKey && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-          {/* Total Receivable Card */}
-          <div className="tactile-card rounded-2xl p-5 bg-[var(--surface-1)] border border-[var(--border)] relative overflow-hidden shadow-[var(--shadow-3d)] transition-all hover:shadow-[var(--shadow-3d-hover)] group">
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-400" />
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-[var(--positive)] animate-pulse" />
-                  <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
-                    Total Receivable
+        <div
+          className="grid grid-cols-2 mb-3 rounded-2xl bg-[var(--surface-1)] border border-[var(--border)] shadow-[var(--shadow-3d)] overflow-hidden divide-x divide-[var(--border)]"
+          data-testid="lb-totals"
+        >
+          {[
+            {
+              id: 'get',
+              label: "You'll get",
+              amount: totalYouWillGet,
+              n: statusCounts.get,
+              prep: 'from',
+              icon: <FaArrowDown className="w-3.5 h-3.5" />,
+              tone: { bg: 'bg-[var(--positive-bg)]', text: 'text-[var(--positive)]' },
+            },
+            {
+              id: 'give',
+              label: "You'll give",
+              amount: totalYouWillGive,
+              n: statusCounts.give,
+              prep: 'to',
+              icon: <FaArrowUp className="w-3.5 h-3.5" />,
+              tone: { bg: 'bg-[var(--negative-bg)]', text: 'text-[var(--negative)]' },
+            },
+          ].map(({ id, label, amount, n, prep, icon, tone }) => {
+            const on = statusFilter === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => toggleStatus(id)}
+                aria-pressed={on}
+                title={on ? 'Show all contacts' : `Show only contacts where ${label.toLowerCase()}`}
+                className={`min-w-0 flex items-center gap-2.5 px-3 py-2.5 sm:px-4 sm:py-3 text-left cursor-pointer transition-colors ${
+                  on ? tone.bg : 'hover:bg-[var(--surface-2)]'
+                }`}
+                data-testid={`total-${id}`}
+              >
+                <span
+                  className={`hidden min-[360px]:flex w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl items-center justify-center ${tone.bg} ${tone.text}`}
+                >
+                  {icon}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[11px] font-semibold text-[var(--text-secondary)] truncate">
+                    {label}
+                    <span className="text-[var(--text-muted)]">
+                      {' '}
+                      · {prep} {n}
+                    </span>
                   </span>
-                </div>
-                <div className="text-3xl sm:text-4xl font-black text-[var(--positive)] tabular-nums tracking-tight">
-                  {formatMoney(totalYouWillGet)}
-                </div>
-                <p className="text-xs text-[var(--text-muted)] font-medium pt-0.5">
-                  You will collect from{' '}
-                  <strong className="text-[var(--text-primary)] font-semibold">
-                    {contactsList.filter((c) => c.netBalance > 0).length}
-                  </strong>{' '}
-                  contact{contactsList.filter((c) => c.netBalance > 0).length !== 1 ? 's' : ''}
-                </p>
-              </div>
-
-              <div className="w-12 h-12 rounded-2xl bg-[var(--positive-bg)] text-[var(--positive)] flex items-center justify-center font-bold shadow-xs shrink-0 group-hover:scale-105 transition-transform">
-                <FaArrowDown className="w-5 h-5" />
-              </div>
-            </div>
-          </div>
-
-          {/* Total Payable Card */}
-          <div className="tactile-card rounded-2xl p-5 bg-[var(--surface-1)] border border-[var(--border)] relative overflow-hidden shadow-[var(--shadow-3d)] transition-all hover:shadow-[var(--shadow-3d-hover)] group">
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-rose-500 to-red-400" />
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-[var(--negative)] animate-pulse" />
-                  <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
-                    Total Payable
+                  <span
+                    className={`block text-lg sm:text-xl font-black tabular-nums leading-tight truncate ${tone.text}`}
+                  >
+                    {formatMoney(amount)}
                   </span>
-                </div>
-                <div className="text-3xl sm:text-4xl font-black text-[var(--negative)] tabular-nums tracking-tight">
-                  {formatMoney(totalYouWillGive)}
-                </div>
-                <p className="text-xs text-[var(--text-muted)] font-medium pt-0.5">
-                  You have to give to{' '}
-                  <strong className="text-[var(--text-primary)] font-semibold">
-                    {contactsList.filter((c) => c.netBalance < 0).length}
-                  </strong>{' '}
-                  contact{contactsList.filter((c) => c.netBalance < 0).length !== 1 ? 's' : ''}
-                </p>
-              </div>
-
-              <div className="w-12 h-12 rounded-2xl bg-[var(--negative-bg)] text-[var(--negative)] flex items-center justify-center font-bold shadow-xs shrink-0 group-hover:scale-105 transition-transform">
-                <FaArrowUp className="w-5 h-5" />
-              </div>
-            </div>
-          </div>
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
 
       {/* VIEW 1: CUSTOMER NAME TILES OVERVIEW (Shown when no contact is selected) */}
       {!selectedPersonKey ? (
         <div className="space-y-4 pb-6">
-          {/* Header Controls & Filter Bar */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-[var(--surface-1)] p-4 rounded-2xl border border-[var(--border)] shadow-[var(--shadow-3d)]">
-            <div className="w-full sm:w-72">
-              <Input
-                placeholder="Search contact name..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                leftIcon={FaSearch}
-                className="w-full text-xs"
-              />
+          {/* Toolbar (#16, same style as the group page): Filters · search · Add */}
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 w-full" data-testid="lb-toolbar">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setFiltersOpen(true)}
+                icon={FaFilter}
+                ariaLabel={`Filters${statusFilter !== 'all' ? ` (${statusLabel})` : ''}`}
+                className={`${TOOL_BTN} relative shrink-0 w-9 px-0! sm:w-auto sm:px-3!`}
+                data-testid="filters-button"
+              >
+                <span className="hidden sm:inline">Filters</span>
+                {statusFilter !== 'all' && (
+                  <span className="absolute -top-1.5 -right-1.5 sm:static min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--brand)] text-white text-[10px] font-bold leading-[18px] text-center">
+                    1
+                  </span>
+                )}
+              </Button>
+
+              <div className="relative flex-1 min-w-0">
+                <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--text-secondary)] pointer-events-none" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setSearchQuery('');
+                  }}
+                  placeholder="Search contacts"
+                  aria-label="Search contacts"
+                  className="tactile-input w-full h-9 pl-9 pr-9 text-base sm:text-sm [&::-webkit-search-cancel-button]:hidden"
+                  data-testid="search-input"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear search"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--surface-2)]"
+                    data-testid="search-close"
+                  >
+                    <FaTimes className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => openNewTransaction('lent', null)}
+                icon={FaPlus}
+                ariaLabel="Add new contact"
+                className={`${TOOL_BTN} shrink-0 whitespace-nowrap px-3!`}
+                data-testid="add-contact"
+              >
+                <span className="sm:hidden">Contact</span>
+                <span className="hidden sm:inline">Add New Contact</span>
+              </Button>
             </div>
 
-            {/* Filter Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto text-xs">
-              {[
-                { id: 'all', label: 'All Contacts' },
-                { id: 'get', label: 'You Get' },
-                { id: 'give', label: 'You Give' },
-                { id: 'settled', label: 'Settled' },
-              ].map((tab) => (
+            {statusFilter !== 'all' && (
+              <div
+                className="flex items-center gap-2 text-xs text-[var(--text-secondary)] px-1"
+                data-testid="filter-summary"
+              >
+                <span className="truncate">
+                  Showing: <strong className="text-[var(--text-primary)]">{statusLabel}</strong> · {contactsList.length}{' '}
+                  contact{contactsList.length !== 1 ? 's' : ''}
+                </span>
                 <button
-                  key={tab.id}
-                  onClick={() => setStatusFilter(tab.id)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                    statusFilter === tab.id
-                      ? 'bg-[var(--brand)] text-white shadow-xs'
-                      : 'bg-[var(--surface-2)] text-[var(--text-secondary)] hover:bg-[var(--border)]'
-                  }`}
+                  type="button"
+                  onClick={() => setStatusFilter('all')}
+                  aria-label="Clear filter"
+                  className="w-6 h-6 shrink-0 rounded-full flex items-center justify-center hover:bg-[var(--surface-2)] cursor-pointer"
+                  data-testid="filter-clear"
                 >
-                  {tab.label}
+                  <FaTimes className="w-3 h-3" />
                 </button>
-              ))}
-            </div>
-
-            <Button
-              variant="primary"
-              onClick={() => openNewTransaction('lent', null)}
-              icon={FaPlus}
-              className="font-bold text-xs h-10 w-full sm:w-auto"
-            >
-              Add New Contact
-            </Button>
+              </div>
+            )}
           </div>
 
           {/* Customer Name Tiles Grid */}
@@ -330,7 +396,8 @@ export const LendBorrowContainer = () => {
               />
             </Card>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4">
+              {/* As many columns as fit (each at least 17rem): 1 on phones and on tablets beside the sidebar (#16). */}
               {contactsList.map((contact) => {
                 const isGet = contact.netBalance > 0;
                 const isGive = contact.netBalance < 0;
@@ -344,23 +411,30 @@ export const LendBorrowContainer = () => {
                     {/* Top Row: Avatar + Name on Left, Prominent Net Balance on Right */}
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <div className="w-11 h-11 rounded-2xl bg-[var(--brand-light)] text-[var(--brand)] font-black text-base flex items-center justify-center shrink-0 border border-[var(--brand)]/20 shadow-xs group-hover:scale-105 transition-transform">
-                          {contact.name.charAt(0).toUpperCase()}
-                        </div>
+                        <Avatar
+                          src={contact.photo}
+                          name={contact.name}
+                          size="md"
+                          className="group-hover:scale-105 transition-transform"
+                        />
                         <div className="min-w-0 flex-1">
-                          <h3 className="font-bold text-base text-[var(--text-primary)] group-hover:text-[var(--brand)] transition-colors truncate flex items-center gap-1.5">
-                            <span className="truncate">{contact.name}</span>
+                          <h3 className="font-bold text-base text-[var(--text-primary)] group-hover:text-[var(--brand)] transition-colors truncate">
+                            {contact.name}
+                          </h3>
+                          {/* The Shared badge sits on the second line so the name keeps its room (#16). */}
+                          <span className="text-[11px] text-[var(--text-muted)] font-medium flex items-center gap-1.5 min-w-0">
                             {contact.hasAccount && (
                               <span
-                                className="shrink-0 text-[9px] font-black uppercase tracking-wider text-[var(--positive)] bg-[var(--positive-bg)] border border-[var(--positive)]/30 px-1.5 py-0.5 rounded inline-flex items-center gap-1"
+                                className="shrink-0 text-[9px] font-black uppercase tracking-wider text-[var(--positive)] bg-[var(--positive-bg)] border border-[var(--positive)]/30 px-1.5 py-px rounded inline-flex items-center gap-1"
                                 title="On Hisabify: you both see these records"
                               >
                                 <FaUserCheck className="w-2.5 h-2.5" /> Shared
                               </span>
                             )}
-                          </h3>
-                          <span className="text-[11px] text-[var(--text-muted)] font-medium block truncate">
-                            {contact.transactions.length} entry • {formatOkCreditDate(contact.lastDate)}
+                            <span className="truncate">
+                              {contact.transactions.length} {contact.transactions.length === 1 ? 'entry' : 'entries'} •{' '}
+                              {formatOkCreditDate(contact.lastDate)}
+                            </span>
                           </span>
                         </div>
                       </div>
@@ -426,8 +500,8 @@ export const LendBorrowContainer = () => {
         /* VIEW 2: CUSTOMER DETAIL TRANSACTION SCREEN (STRICT 3-COMPONENT FIXED LAYOUT) */
         <div className="tactile-card rounded-2xl overflow-hidden shadow-[var(--shadow-3d)] bg-[var(--surface-1)] border border-[var(--border)] flex flex-col h-[calc(100dvh-10.5rem)] md:h-[calc(100dvh-7.5rem)] relative">
           {/* COMPONENT 1: FIXED HEADER (EXACTLY 5 ITEMS: BACK ARROW, AVATAR, NAME, FILE ICON, REMIND BUTTON) */}
-          <div className="p-3.5 px-4 border-b border-[var(--border)] bg-[var(--surface-1)] shrink-0 z-10 flex items-center justify-between gap-3 shadow-xs">
-            <div className="flex items-center gap-3 min-w-0 flex-1">
+          <div className="p-3 sm:p-3.5 sm:px-4 border-b border-[var(--border)] bg-[var(--surface-1)] shrink-0 z-10 flex items-center justify-between gap-2 sm:gap-3 shadow-xs">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
               {/* 1. Back Arrow Button */}
               <button
                 onClick={handleBackToContacts}
@@ -439,9 +513,12 @@ export const LendBorrowContainer = () => {
               </button>
 
               {/* 2. Avatar Circle */}
-              <div className="w-10 h-10 rounded-full bg-[var(--brand)] text-white font-black text-base flex items-center justify-center shrink-0 shadow-sm">
-                {(activeContact?.name || 'C').charAt(0).toUpperCase()}
-              </div>
+              <Avatar
+                src={activeContact?.photo}
+                name={activeContact?.name || 'Contact'}
+                size="sm"
+                className="w-10! h-10!"
+              />
 
               {/* 3. Contact Name */}
               <div className="min-w-0 flex-1">
@@ -449,8 +526,14 @@ export const LendBorrowContainer = () => {
                   {activeContact?.name || 'Customer Account'}
                 </h3>
                 {activeContact?.hasAccount && (
-                  <span className="text-[11px] text-[var(--positive)] font-semibold flex items-center gap-1">
-                    <FaUserCheck className="w-3 h-3" /> On Hisabify · you both see these records
+                  <span
+                    className="mt-0.5 inline-flex max-w-full items-center gap-1 text-[11px] font-semibold text-[var(--positive)] lg:mt-0 max-lg:px-1.5 max-lg:py-0.5 max-lg:rounded max-lg:bg-[var(--positive-bg)] max-lg:border max-lg:border-[var(--positive)]/30 max-lg:text-[10px] max-lg:uppercase max-lg:tracking-wider max-lg:font-black"
+                    title="On Hisabify: you both see these records"
+                    data-testid="shared-note"
+                  >
+                    <FaUserCheck className="w-3 h-3 shrink-0" />
+                    <span className="lg:hidden">Shared</span>
+                    <span className="hidden lg:inline truncate">On Hisabify · you both see these records</span>
                   </span>
                 )}
               </div>
@@ -470,10 +553,11 @@ export const LendBorrowContainer = () => {
               {/* 5. Remind Button */}
               <button
                 onClick={handleWhatsAppRemind}
-                className="px-4 py-2 rounded-xl bg-[var(--positive)] text-white font-bold text-xs hover:opacity-90 transition-opacity flex items-center gap-1.5 shadow-xs cursor-pointer"
+                aria-label="Remind on WhatsApp"
+                className="w-9 h-9 justify-center sm:w-auto sm:h-auto px-0 sm:px-4 sm:py-2 rounded-xl bg-[var(--positive)] text-white font-bold text-xs hover:opacity-90 transition-opacity flex items-center gap-1.5 shadow-xs cursor-pointer"
               >
                 <FaShareAlt className="w-3 h-3" />
-                <span>Remind</span>
+                <span className="hidden sm:inline">Remind</span>
               </button>
             </div>
           </div>
@@ -616,6 +700,16 @@ export const LendBorrowContainer = () => {
       )}
 
       {/* Account Statement Drawer Modal */}
+      {filtersOpen && (
+        <LendBorrowFilterDialog
+          open
+          onClose={() => setFiltersOpen(false)}
+          value={statusFilter}
+          counts={statusCounts}
+          onApply={setStatusFilter}
+        />
+      )}
+
       {isStatementOpen && activeContact && (
         <Modal open onClose={() => setIsStatementOpen(false)} panel={false} labelledBy="statement-title">
           <div className="bg-[var(--surface-1)] rounded-2xl max-w-xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-[var(--border)]">

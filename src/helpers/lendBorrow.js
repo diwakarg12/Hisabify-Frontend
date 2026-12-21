@@ -16,6 +16,14 @@ export const isLegacyLendBorrow = (exp) => {
   return LEGACY_PREFIX.test(String(exp.description || ''));
 };
 
+// Lend & Borrow page filter (#16): which contacts to list, by balance.
+export const LB_STATUS_OPTIONS = [
+  { id: 'all', label: 'All contacts' },
+  { id: 'get', label: 'You get' },
+  { id: 'give', label: 'You give' },
+  { id: 'settled', label: 'Settled' },
+];
+
 const toPaise = (rupees) => Math.round(Number(rupees || 0) * 100);
 const paiseOf = (r) => (Number.isSafeInteger(r.amountPaise) ? r.amountPaise : toPaise(r.amount));
 const ts = (v) => new Date(v || 0).getTime();
@@ -35,7 +43,7 @@ const runningText = (paise) => {
 
 // Groups records by contact. Sums are in paise, so totals never drift.
 // Returns { byKey, list (latest first), totalYouWillGet, totalYouWillGive }
-// in rupees. Each contact: key, name, userId, hasAccount, phone, lentTotal,
+// in rupees. Each contact: key, name, userId, hasAccount, phone, photo, lentTotal,
 // borrowedTotal, netBalance (> 0 = they owe me), lastDate, transactions
 // (oldest first, each with isLent, runningBalance, runningBalanceText).
 export const summarizeContacts = (records = []) => {
@@ -51,6 +59,7 @@ export const summarizeContacts = (records = []) => {
         hasAccount: !!cp.hasAccount,
         accountDeleted: !!cp.accountDeleted,
         phone: null,
+        photo: null,
         lentPaise: 0,
         borrowedPaise: 0,
         lastDate: rec.date || rec.createdAt || null,
@@ -77,6 +86,7 @@ export const summarizeContacts = (records = []) => {
       // The latest name and phone win (a contact may have been renamed).
       if (tx.counterparty?.name) c.name = tx.counterparty.name;
       if (tx.counterparty?.phone) c.phone = tx.counterparty.phone;
+      if (tx.counterparty?.photo) c.photo = tx.counterparty.photo;
     }
     const net = c.lentPaise - c.borrowedPaise;
     c.lentTotal = c.lentPaise / 100;
